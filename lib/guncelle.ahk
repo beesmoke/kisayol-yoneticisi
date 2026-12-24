@@ -1,0 +1,249 @@
+; ============================================================
+;  guncelle.ahk  -  GitHub'dan otomatik güncelleme
+;
+;  GitHub deposunda (repo) programın dosyaları + "guncelleme.txt" durur:
+;      surum=2026.12.24.1
+;      dosya=Kısayol.ahk
+;      dosya=lib/arayuz.ahk
+;      ...
+;  Program açılınca (ve 3 saatte bir) guncelleme.txt'ye bakar. Sürüm, bilgisayardaki
+;  surum.txt'den yeniyse "Yeni güncelleme var" penceresi çıkar; "Şimdi güncelle" denince:
+;    1) listedeki dosyalar indirilir (biri bile inmezse hiçbir şey değişmez)
+;    2) eski dosyalar yedek\guncelleme_oncesi_<eski sürüm>\ klasörüne kopyalanır
+;    3) yeni dosyalar yerine konur, surum.txt yazılır, program yeniden başlar
+;  KİŞİSEL DOSYALARA ASLA DOKUNULMAZ: mesajlar.txt, ayarlar.ini, notlar.txt, gecmis\ ...
+; ============================================================
+
+; GitHub deposunun ham dosya adresi (sonunda / olmalı). ayarlar.ini [Guncelleme] Kaynak= ile değiştirilebilir.
+GuncellemeVarsayilanKaynak() => "https://raw.githubusercontent.com/beesmoke/kisayol-yoneticisi/main/"
+
+GuncellemeKaynagi() {
+    k := ""
+    try k := Trim(IniRead(AYAR_DOSYASI, "Guncelleme", "Kaynak", ""))
+    if k = ""
+        k := GuncellemeVarsayilanKaynak()
+    if InStr(k, "/KULLANICI/")                       ; henüz ayarlanmadı
+        return ""
+    return RTrim(k, "/") "/"
+}
+
+YerelSurum() {
+    f := A_ScriptDir "\surum.txt"
+    s := ""
+    try s := Trim(FileRead(f, "UTF-8"), " `t`r`n" Chr(0xFEFF))
+    return s != "" ? s : "0"
+}
+
+; "2026.12.24.2" > "2026.12.24.1" ?
+SurumYeniMi(yeni, eski) {
+    a := StrSplit(yeni, "."), b := StrSplit(eski, ".")
+    loop Max(a.Length, b.Length) {
+        x := A_Index <= a.Length && IsNumber(a[A_Index]) ? Integer(a[A_Index]) : 0
+        y := A_Index <= b.Length && IsNumber(b[A_Index]) ? Integer(b[A_Index]) : 0
+        if x != y
+            return x > y
+    }
+    return false
+}
+
+; güncellemenin asla dokunmayacağı (kişisel) dosyalar / klasörler
+GuncellemeKorunanMi(yol) {
+    y := StrLower(StrReplace(yol, "/", "\"))
+    for k in ["mesajlar.txt", "ayarlar.ini", "notlar.txt", "hatalar.log", "kısayollar.ini", "isim_yedek.txt", "uye_isim_test.txt", "surum.txt"]
+        if y = k
+            return true
+    for k in ["gecmis\", "yedek\", "uyku\uyuma_ayar.json", "uyku\durum.json", "uyku\kontrol.json"]
+        if SubStr(y, 1, StrLen(k)) = k
+            return true
+    return InStr(y, "..") || SubStr(y, 1, 1) = "\" || InStr(y, ":")     ; klasör dışına çıkamaz
+}
+
+; adresteki her parçayı kodlar ("Kısayol.ahk" -> "K%C4%B1sayol.ahk"), / işaretleri kalır
+GuncellemeAdres(yol) {
+    parca := []
+    for p in StrSplit(StrReplace(yol, "\", "/"), "/")
+        parca.Push(UriKodla(p))
+    s := ""
+    for i, p in parca
+        s .= (i > 1 ? "/" : "") p
+    return GuncellemeKaynagi() s
+}
+
+GuncellemeIste(adres, ikili := false) {
+    http := ComObject("WinHttp.WinHttpRequest.5.1")
+    TlsAyarla(http)
+    http.Open("GET", adres (InStr(adres, "?") ? "&" : "?") "t=" A_Now A_MSec, true)   ; önbelleğe takılmasın
+    http.SetRequestHeader("User-Agent", "KisayolYoneticisi")
+    http.SetRequestHeader("Cache-Control", "no-cache")
+    HttpGonder(http, "", 20000)
+    if http.Status != 200
+        throw Error("HTTP " http.Status " — " adres)
+    return ikili ? http.ResponseBody : http.ResponseText
+}
+
+; ---------- denetle ----------
+GuncellemeDenetle(sessiz := true, *) {
+    static sorulan := ""                               ; bu oturumda "Sonra" denen sürüm tekrar sorulmaz
+    kaynak := GuncellemeKaynagi()
+    if kaynak = "" {
+        if !sessiz
+            Bildir("Güncelleme ayarlı değil", "Güncellemelerin indirileceği GitHub adresi henüz ayarlanmamış.", "uyari", "Güncelleme")
+        return
+    }
+    try {
+        metin := GuncellemeIste(kaynak "guncelleme.txt")
+    } catch as e {
+        Log("UYARI", "Güncelleme denetlenemedi: " e.Message)
+        if !sessiz
+            Bildir("Güncelleme denetlenemedi", "İnternet bağlantını kontrol et.`n`n" e.Message, "uyari", "Güncelleme")
+        return
+    }
+    surum := "", dosyalar := []
+    for satir in StrSplit(StrReplace(metin, "`r"), "`n") {
+        satir := Trim(satir)
+        if RegExMatch(satir, "i)^surum\s*=\s*(.+)$", &m)
+            surum := Trim(m[1])
+        else if RegExMatch(satir, "i)^dosya\s*=\s*(.+)$", &m)
+            dosyalar.Push(Trim(m[1]))
+    }
+    if surum = "" || !dosyalar.Length {
+        Log("UYARI", "guncelleme.txt okunamadı (sürüm ya da dosya listesi yok)")
+        if !sessiz
+            Bildir("Güncelleme bilgisi bozuk", "GitHub'daki guncelleme.txt dosyasında sürüm ya da dosya listesi yok.", "uyari", "Güncelleme")
+        return
+    }
+    yerel := YerelSurum()
+    if !SurumYeniMi(surum, yerel) {
+        if !sessiz
+            Bildir("Program güncel", "Kullandığın sürüm: " yerel, "tamam", "Güncelleme")
+        return
+    }
+    if sessiz && sorulan = surum
+        return
+    sorulan := surum
+    notlar := ""
+    try notlar := GuncellemeNotlari(GuncellemeIste(GuncellemeAdres("yenilikler.txt")))
+    if GuncellemeSor(surum, yerel, notlar)
+        GuncellemeUygula(surum, dosyalar)
+}
+
+; yenilikler.txt'nin ilk bölümü (en yeni tarih) -> kısa metin
+GuncellemeNotlari(metin) {
+    s := "", bolum := 0
+    for satir in StrSplit(StrReplace(metin, "`r"), "`n") {
+        satir := Trim(satir, " `t" Chr(0xFEFF))
+        if satir = "" || SubStr(satir, 1, 1) = ";"
+            continue
+        if SubStr(satir, 1, 1) = "#" {
+            if ++bolum > 1
+                break
+            continue
+        }
+        s .= "•  " RegExReplace(satir, "^[-•*]\s*") "`n"
+    }
+    return RTrim(s, "`n")
+}
+
+; "Yeni güncelleme var" penceresi -> true = şimdi güncelle
+GuncellemeSor(surum, yerel, notlar) {
+    sonuc := {v: false}
+    g := Gui("+AlwaysOnTop -MinimizeBox", "Güncelleme")
+    g.MarginX := 20, g.MarginY := 16
+    g.SetFont("s14 bold", "Segoe UI")
+    TemaBaslik(g.Add("Text", "w520", "🔄  Yeni güncelleme var"))
+    g.SetFont("s9 norm")
+    TemaSoluk(g.Add("Text", "w520 y+2", "Yeni sürüm: " surum "     •     Senin sürümün: " yerel))
+    if notlar != "" {
+        g.SetFont("s10 bold")
+        g.Add("Text", "w520 y+14", "Yenilikler")
+        g.SetFont("s10 norm")
+        g.Add("Text", "w520 y+4", notlar)
+    }
+    g.SetFont("s9 norm")
+    TemaSoluk(g.Add("Text", "w520 y+14", "Kısayolların, ayarların ve notların değişmez. Eski dosyalar yedek klasörüne alınır, program kendini yeniden başlatır."))
+    g.SetFont("s10 bold")
+    bt := g.Add("Button", "x" (20 + 520 - 286) " y+16 w160 h34 Default", "Şimdi güncelle")
+    g.SetFont("s10 norm")
+    sn := g.Add("Button", "x+8 w118 h34", "Sonra")
+    evet(*) {
+        sonuc.v := true
+        g.Destroy()
+    }
+    bt.OnEvent("Click", evet)
+    sn.OnEvent("Click", (*) => g.Destroy())
+    g.OnEvent("Escape", (*) => g.Destroy())
+    g.OnEvent("Close", (*) => g.Destroy())
+    TemaUygula(g)
+    try PencereSimgesi(g)
+    h := g.Hwnd
+    EkrandaGoster(g, "AutoSize")
+    WinWaitClose("ahk_id " h)
+    return sonuc.v
+}
+
+; ---------- uygula ----------
+GuncellemeUygula(surum, dosyalar) {
+    gecici := A_Temp "\ks_guncelleme_" A_TickCount
+    yedek := A_ScriptDir "\yedek\guncelleme_oncesi_" RegExReplace(YerelSurum(), "[^\w.]", "_") "_" FormatTime(, "yyyy-MM-dd_HH-mm")
+    TrayTip("Güncelleme indiriliyor…", "Kısayol Yöneticisi")
+    ; 1) hepsini indir (biri bile inmezse dur, hiçbir şey değişmesin)
+    liste := []
+    try {
+        DirCreate(gecici)
+        for yol in dosyalar {
+            if GuncellemeKorunanMi(yol) {
+                Log("UYARI", "Güncelleme: korunan dosya atlandı: " yol)
+                continue
+            }
+            govde := GuncellemeIste(GuncellemeAdres(yol), true)
+            boyut := 0
+            try boyut := govde.MaxIndex() + 1
+            if boyut < 1
+                throw Error("boş indi: " yol)
+            hedefGecici := gecici "\" StrReplace(yol, "/", "\")
+            SplitPath(hedefGecici, , &klasor)
+            DirCreate(klasor)
+            st := ComObject("ADODB.Stream")
+            st.Type := 1, st.Open(), st.Write(govde), st.SaveToFile(hedefGecici, 2), st.Close()
+            liste.Push([yol, hedefGecici])
+        }
+    } catch as e {
+        Log("HATA", "Güncelleme indirilemedi: " e.Message)
+        try DirDelete(gecici, true)
+        Bildir("Güncelleme indirilemedi", "Hiçbir dosya değiştirilmedi.`n`n" e.Message, "hata", "Güncelleme")
+        return
+    }
+    ; 2) eskileri yedekle, 3) yenileri koy (sorun çıkarsa yedekten geri al)
+    konan := []
+    try {
+        for o in liste {
+            hedef := A_ScriptDir "\" StrReplace(o[1], "/", "\")
+            SplitPath(hedef, , &klasor)
+            DirCreate(klasor)
+            if FileExist(hedef) {
+                y := yedek "\" StrReplace(o[1], "/", "\")
+                SplitPath(y, , &yk)
+                DirCreate(yk)
+                FileCopy(hedef, y, true)
+            }
+            FileCopy(o[2], hedef, true)
+            konan.Push(o[1])
+        }
+        FileOpen(A_ScriptDir "\surum.txt", "w", "UTF-8-RAW").Write(surum)
+    } catch as e {
+        Log("HATA", "Güncelleme yazılamadı, geri alınıyor: " e.Message)
+        for yol in konan {
+            y := yedek "\" StrReplace(yol, "/", "\")
+            if FileExist(y)
+                try FileCopy(y, A_ScriptDir "\" StrReplace(yol, "/", "\"), true)
+        }
+        try DirDelete(gecici, true)
+        Bildir("Güncelleme yapılamadı", "Dosyalar eski hâline döndürüldü.`n`n" e.Message, "hata", "Güncelleme")
+        return
+    }
+    try DirDelete(gecici, true)
+    Log("BILGI", "Güncellendi: " surum " (" konan.Length " dosya). Eski dosyalar: " yedek)
+    TrayTip("Sürüm " surum " yüklendi, program yeniden başlıyor.", "Güncelleme tamam")
+    Sleep(1200)
+    Reload()
+}

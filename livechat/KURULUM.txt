@@ -1,0 +1,43 @@
+LIVECHAT CEVAP SÜRESİ SAYACI  -  kurulum
+=========================================
+
+Ne yapar?
+  Bir sohbete mesaj gönderdiğin anda, soldaki "My chats" listesinde üyenin adının
+  yanında 0:01'den saymaya başlayan bir sayaç çıkar. O sohbete yeni mesaj atınca 0:01'e döner.
+     yeşil   : 0:01 - 1:59
+     turuncu : 2:00'dan sonra (kısa uyarı sesi)
+     kırmızı : turuncudan 1 dakika sonra (aynı uyarı sesi)
+     4:00 ⚠  : süre doldu, yanıp söner (ikinci uyarı sesi), sen yazana kadar böyle kalır
+  Sağ tık       -> o sohbetin sayacı kalkar
+
+  Turuncu olma süresi ve uyarı sesi Kısayol Yöneticisi › Ayarlar › "LiveChat cevap sayacı"
+  bölümünden değiştirilir; sayaç da oradaki "⏱ Sayacı başlat" düğmesiyle (ya da kısayol
+  çubuğundaki ⏱ ile) tek tıkla kurulur. Tampermonkey'de varsayılanlar geçerlidir (sınır 4:00 sabit, 2:00'da kırmızı).
+
+-------------------------------------------------
+A) HIZLI DENEME  (konsol - sayfa yenilenince gider)
+-------------------------------------------------
+1. LiveChat sekmesinde F12 > Console sekmesi.
+2. livechat_sayac_KOD.txt dosyasını aç (çift tıkla, Not Defteri açılır), hepsini seç (Ctrl+A), kopyala.
+3. Konsola yapıştır, Enter.
+   (Brave "allow pasting" yazmanı isterse önce   allow pasting   yazıp Enter'a bas,
+    sonra tekrar yapıştır.)
+4. Konsolda yeşil "[Kısayol] LiveChat cevap süresi sayacı çalışıyor" yazısını gör.
+5. Bir sohbete mesaj gönder -> listede adın yanında 0:01, 0:02 ... görmelisin.
+
+-------------------------------------------------
+B) KALICI KURULUM  (Tampermonkey - her açılışta kendiliğinden çalışır)
+-------------------------------------------------
+1. Brave'de Chrome Web Mağazası'ndan "Tampermonkey" eklentisini kur.
+2. Adres çubuğuna  brave://extensions  yaz > Tampermonkey > "Ayrıntılar":
+     "Kullanıcı komut dosyalarına izin ver" (Allow User Scripts) açık olsun.
+     (Bu seçenek yoksa sağ üstteki "Geliştirici modu"nu aç.)
+3. Tampermonkey simgesi > "Yeni betik oluştur" (Create a new script).
+4. Açılan sayfadaki her şeyi sil, livechat_sayac_KOD.txt içindekilerin tamamını yapıştır, Ctrl+S.
+5. LiveChat sekmesini yenile (F5).
+
+-------------------------------------------------
+Sorun olursa
+-------------------------------------------------
+Konsola  ksSayacTeshis()  yazıp Enter'a bas, çıkan yazının ekran görüntüsünü Claude'a gönder.
+Sayaç hiç görünmüyorsa LiveChat'in adres çubuğundaki adresi (örn. my.livechatinc.com/...) de ilet.
