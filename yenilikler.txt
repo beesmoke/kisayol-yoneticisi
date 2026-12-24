@@ -2,6 +2,7 @@
 ; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
 
 # 24.12.2026
+- Oy geçmişi: üyenin başka temsilcilerle yaptığı son sohbetlerdeki oylar da hemen sayılır; üye her yeni sohbette yeniden kontrol edilir (sayaç 5.5)
 - Win+X kayıp önerisi: sohbetin panoya aktarılması daha sağlam; sorun olursa konsolda ne olduğu kaydediliyor (sayaç 5.4)
 - Düzeltme: arka plandaki gizli arşiv sayfası klavye odağını alıp Win+X kayıp önerisini bozuyordu; artık odak alamıyor (sayaç 5.3)
 - Oy geçmişi artık çok daha hızlı: sohbeti açınca birkaç saniyede görünür; arka plandaki arşiv sayfaları önceden hazır bekler, sesleri kapalıdır (sayaç 5.2)

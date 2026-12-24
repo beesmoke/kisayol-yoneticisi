@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      5.4
+// @version      5.5
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '5.4';
+  const SURUM = '5.5';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -440,7 +440,7 @@
       kullaniciAdlari[anahtar] = ad;
       adAdayi = null;
       olay('kullanıcı adı', anahtar, ad);
-      oyIste(ad);
+      oyIste(ad, true);
     } else adAdayi = { anahtar, ad };
   }
 
@@ -602,10 +602,14 @@
     setTimeout(oyIsle, 300);
   }
 
-  function oyIste(ad) {
+  // yeniSohbet: üyenin YENİ bir sohbeti açıldı -> başka temsilcilerle yaptığı son sohbetlerin oyları da
+  // eklenmiş olabilir; 1 dakikadan eski sonuç yeniden okunur (beklerken eski sayılar soluk görünür)
+  function oyIste(ad, yeniSohbet) {
     const k = oylar[ad];
-    if (k && (k.yukleniyor || Date.now() - (k.zaman || 0) < (k.hata || k.tahmini ? OY_HATA_SURE : OY_SURE))) return;
-    oylar[ad] = { yukleniyor: true, zaman: Date.now() };
+    if (k && k.yukleniyor) return;
+    const yas = k ? Date.now() - (k.zaman || 0) : Infinity;
+    if (k && yas < (yeniSohbet && !k.hata ? 60 * 1000 : (k.hata || k.tahmini ? OY_HATA_SURE : OY_SURE))) return;
+    oylar[ad] = { yukleniyor: true, zaman: Date.now(), iyi: k && !k.hata ? k.iyi : undefined, kotu: k && !k.hata ? k.kotu : undefined };
     if (!oyKuyruk.includes(ad)) oyKuyruk.push(ad);
     oyIsle();
   }
@@ -630,8 +634,9 @@
     // başparmak simgeleri yazı renginde çizilir: beğeni yeşil, kötü oy kırmızı
     const YUKARI = '<svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
     const ASAGI = '<svg viewBox="0 0 24 24"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>';
-    const html = '<span class="ks-iyi">' + YUKARI + (o.yukleniyor ? '…' : o.iyi) + '</span>'
-      + '<span class="ks-kotu">' + ASAGI + (o.yukleniyor ? '…' : o.kotu) + '</span>';
+    const goster = v => (o.yukleniyor && v === undefined) ? '…' : v;     // yenilenirken eski sayı soluk kalır
+    const html = '<span class="ks-iyi">' + YUKARI + goster(o.iyi) + '</span>'
+      + '<span class="ks-kotu">' + ASAGI + goster(o.kotu) + '</span>';
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
     el.classList.toggle('ks-oy-bekle', !!o.yukleniyor);
     el.title = o.yukleniyor ? ad + ': arşivden oylar okunuyor…'
