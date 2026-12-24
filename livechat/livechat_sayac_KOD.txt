@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      5.1
+// @version      5.4
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '5.1';
+  const SURUM = '5.4';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -433,7 +433,10 @@
     if (!anahtar || kullaniciAdlari[anahtar] || !liste.some(r => r.anahtar === anahtar && !r.kapali)) { adAdayi = null; return; }
     const ad = acikKullaniciAdi();
     if (!ad) { adAdayi = null; return; }
-    if (adAdayi && adAdayi.anahtar === anahtar && adAdayi.ad === ad) {
+    // ortadaki başlık bu satırın üyesini gösteriyorsa sohbet ekranı yüklenmiştir: hemen kabul et
+    const satir = liste.find(r => r.anahtar === anahtar);
+    const baslikUyuyor = satir && gSohbetAdlari(sohbetAkisi()).uye === satir.ad;
+    if (baslikUyuyor || (adAdayi && adAdayi.anahtar === anahtar && adAdayi.ad === ad)) {
       kullaniciAdlari[anahtar] = ad;
       adAdayi = null;
       olay('kullanıcı adı', anahtar, ad);
@@ -441,12 +444,106 @@
     } else adAdayi = { anahtar, ad };
   }
 
+  // arşiv sayfasındaki sonuç sayısı: "2 chats" -> 2, "sonuç yok" -> 0, bulunamazsa null
+  function arsivSayisiOku(d) {
+    let m;
+    // "2 chats" yazısı sayfada iki ayrı parça olabilir ("2" + " chats"): kutunun TAMAMININ yazısına bakılır
+    for (const el of d.querySelectorAll('div, span, p, small, label, h1, h2, h3, h4, h5, h6')) {
+      if (el.childElementCount > 4) continue;
+      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t.length > 20) continue;
+      if ((m = /^(\d[\d.,]*) ?chats?$/i.exec(t))) return parseInt(m[1].replace(/[.,]/g, ''), 10);
+    }
+    const tum = (d.body.innerText || '').slice(0, 4000);
+    if (/\bno (chats|results|archives|conversations)\b|nothing (was )?found|no matching|couldn.?t find|0 results|bulunamad/i.test(tum)) return 0;
+    return null;
+  }
+
+  // ---- HIZLI YOL: arka planda hep açık duran iki arşiv sayfası (biri rated_good, biri rated_bad) ----
+  // Üye gelince sayfa baştan yüklenmez; sadece arama kutusuna kullanıcı adı yazılır -> 1-3 sn.
+  // Bu gizli sayfaların sesleri ve masaüstü bildirimleri kapatılır (aynı bildirim iki kez çalmasın).
+  const arsivCerceveleri = {};
+  function cerceveSustur(f) {
+    try {
+      const w = f.contentWindow;
+      if (!w || w.__ksSessiz) return;
+      w.__ksSessiz = true;
+      w.HTMLMediaElement.prototype.play = function () { try { this.muted = true; } catch (e) {} return Promise.resolve(); };
+      const AC = w.AudioContext || w.webkitAudioContext;
+      if (AC) {
+        const Sessiz = function (...a) { const c = new AC(...a); try { c.suspend(); } catch (e) {} c.resume = () => Promise.resolve(); return c; };
+        Sessiz.prototype = AC.prototype;
+        w.AudioContext = Sessiz; w.webkitAudioContext = Sessiz;
+      }
+      const N = function () { return { close() {}, addEventListener() {}, removeEventListener() {} }; };
+      N.permission = 'denied'; N.requestPermission = () => Promise.resolve('denied');
+      w.Notification = N;
+      // gizli sayfa kendi arama kutusuna odaklanmaya çalışırsa engelle
+      w.HTMLElement.prototype.focus = function () {};
+    } catch (e) {}
+  }
+  function arsivCercevesi(oran) {
+    let f = arsivCerceveleri[oran];
+    if (f && f.isConnected) return f;
+    f = document.createElement('iframe');
+    f.setAttribute('aria-hidden', 'true');
+    f.tabIndex = -1;
+    f.inert = true;                         // gizli sayfa klavye odağını ALAMAZ (yazdıkların / kısayollar ona gitmesin)
+    f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;opacity:0;pointer-events:none;border:0';
+    f.addEventListener('load', () => { cerceveSustur(f); setTimeout(() => cerceveSustur(f), 1500); });
+    f.src = location.origin + '/archives?rate=' + oran;
+    document.body.appendChild(f);
+    arsivCerceveleri[oran] = f;
+    return f;
+  }
+  function aramaKutusu(d) {
+    const kutular = [...d.querySelectorAll('input')].filter(x => x.getBoundingClientRect().width > 0 && !/^(checkbox|radio|hidden)$/i.test(x.type));
+    return kutular.find(x => /search|ara/i.test((x.placeholder || '') + ' ' + (x.getAttribute('aria-label') || '') + ' ' + x.type)) || null;
+  }
+  function oySayisiHizli(ad, oran) {
+    return new Promise(coz => {
+      const f = arsivCercevesi(oran);
+      const bas = Date.now();
+      let yazildi = 0, son = null, ayni = 0, bitti = false;
+      const bitir = v => { if (bitti) return; bitti = true; clearInterval(zam); coz(v); };
+      const zam = setInterval(() => {
+        if (Date.now() - bas > 25000) return bitir(null);                    // olmadı: yavaş yola geç
+        let d, w;
+        try { d = f.contentDocument; w = f.contentWindow; } catch (e) { return bitir(null); }
+        if (!d || !d.body) return;
+        cerceveSustur(f);
+        const kutu = aramaKutusu(d);
+        if (!kutu) return;                                                     // sayfa henüz yükleniyor
+        if (!yazildi) {
+          // React'in fark etmesi için değer "yerel" ayarlayıcıyla yazılır + input olayı
+          const ayar = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+          ayar.call(kutu, ad);
+          kutu.dispatchEvent(new w.Event('input', { bubbles: true }));
+          kutu.dispatchEvent(new w.Event('change', { bubbles: true }));
+          kutu.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+          yazildi = Date.now();
+          return;
+        }
+        if (kutu.value.trim().toLowerCase() !== ad.toLowerCase()) { yazildi = 0; return; }   // kutu sıfırlandı: yeniden yaz
+        if (Date.now() - yazildi < 1200) return;                               // sonuçlar yenilensin
+        let adresUyuyor = false;
+        try { adresUyuyor = decodeURIComponent(w.location.search.replace(/\+/g, ' ')).toLowerCase().includes(ad.toLowerCase()); } catch (e) {}
+        const deger = arsivSayisiOku(d);
+        if (deger === null || deger > 400) { son = null; ayni = 0; if (Date.now() - yazildi > 15000) bitir(-1); return; }
+        if (deger === son) ayni++; else { son = deger; ayni = 0; }
+        if (ayni >= (adresUyuyor ? 3 : 6)) bitir(deger);                      // adres de aramayı gösteriyorsa daha çabuk
+      }, 300);
+    });
+  }
+
+  // YAVAŞ YOL (yedek): arşiv sayfası arama adresiyle baştan yüklenir
   // gizli arşiv sayfasından bir sayı: "2 chats" -> 2  (olmazsa null)
   function oySayisiAl(ad, oran) {
     return new Promise(coz => {
       const f = document.createElement('iframe');
       f.setAttribute('aria-hidden', 'true');
       f.tabIndex = -1;
+      f.inert = true;
       f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;opacity:0;pointer-events:none;border:0';
       f.src = location.origin + '/archives?query=' + encodeURIComponent(ad) + '&rate=' + oran;
       const bas = Date.now();
@@ -467,18 +564,7 @@
         const giris = [...d.querySelectorAll('input')].find(x => x.value && x.value.trim().toLowerCase() === ad.toLowerCase());
         if (!giris) { son = null; ayni = 0; aramaZamani = 0; return; }        // arama henüz uygulanmadı
         if (!aramaZamani) aramaZamani = Date.now();
-        // "2 chats" yazısı sayfada iki ayrı parça olabilir ("2" + " chats"): kutunun TAMAMININ yazısına bakılır
-        let deger = null, m;
-        for (const el of d.querySelectorAll('div, span, p, small, label, h1, h2, h3, h4, h5, h6')) {
-          if (el.childElementCount > 4) continue;
-          const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-          if (t.length > 20) continue;
-          if ((m = /^(\d[\d.,]*) ?chats?$/i.exec(t))) { deger = parseInt(m[1].replace(/[.,]/g, ''), 10); break; }
-        }
-        if (deger === null) {
-          const tum = (d.body.innerText || '').slice(0, 4000);
-          if (/\bno (chats|results|archives|conversations)\b|nothing (was )?found|no matching|couldn.?t find|0 results|bulunamad/i.test(tum)) deger = 0;
-        }
+        const deger = arsivSayisiOku(d);
         sonOkunan = deger;
         // hiç sohbeti olmayan üye: arama uygulandı ama 15 sn boyunca hiçbir sayı yazısı çıkmadı -> -1 (tahmini 0)
         if (deger === null && Date.now() - aramaZamani > 15000) return bitir(-1);
@@ -495,7 +581,11 @@
     oyCalisiyor = true;
     const ad = oyKuyruk.shift();
     try {
-      const [iyi, kotu] = await Promise.all([oySayisiAl(ad, 'rated_good'), oySayisiAl(ad, 'rated_bad')]);
+      let [iyi, kotu] = await Promise.all([oySayisiHizli(ad, 'rated_good'), oySayisiHizli(ad, 'rated_bad')]);
+      if (iyi === null || kotu === null || iyi < 0 || kotu < 0) {             // hızlı yol olmadıysa sayfayı adresle yükle
+        olay('oy', ad, 'hızlı yol sonuç vermedi, sayfa yeniden yükleniyor');
+        [iyi, kotu] = await Promise.all([oySayisiAl(ad, 'rated_good'), oySayisiAl(ad, 'rated_bad')]);
+      }
       if (iyi === null || kotu === null) oylar[ad] = { hata: true, zaman: Date.now() };
       else {
         // -1 = sayı yazısı hiç bulunamadı: büyük ihtimalle hiç sohbeti yok (0), ama kesin değil -> kısa süre hatırlanır
@@ -761,27 +851,47 @@
   // Açık sohbetin (canlı ya da arşiv) mesajları okunur ve PANOYA "KS_SOHBET_V1 ..." olarak konur;
   // program panodan alıp öneri yapar, sonra panonun eski hâlini geri koyar. Hiçbir yere gönderilmez.
   function panoyaYaz(metin, ad) {
-    // 1) "kopyala" olayıyla (izin istemez, odağı bozmaz)
+    // 1) "kopyala" olayıyla (izin istemez, odağı bozmaz). Pencerenin EN BAŞINDA yakalanır:
+    //    LiveChat'in kendi kopyalama dinleyicisi araya giremesin
     let oldu = false;
-    const kopya = ev => { ev.clipboardData.setData('text/plain', metin); ev.preventDefault(); oldu = true; };
-    document.addEventListener('copy', kopya, true);
-    try { document.execCommand('copy'); } catch (e) {}
-    document.removeEventListener('copy', kopya, true);
+    const kopya = ev => { try { ev.clipboardData.setData('text/plain', metin); ev.preventDefault(); ev.stopImmediatePropagation(); oldu = true; } catch (e) {} };
+    window.addEventListener('copy', kopya, true);
+    let komut = false;
+    try { komut = document.execCommand('copy'); } catch (e) {}
+    window.removeEventListener('copy', kopya, true);
+    olay('öneri: pano', oldu ? 'kopyala olayı ile yazıldı' : 'kopyala olayı olmadı (komut: ' + komut + ', odak: ' + document.hasFocus() + ')');
     if (oldu) return;
     // 2) tarayıcının pano izni; o da olmazsa 3) İndirilenler'e dosya (program oradan da alır)
-    const indir = () => dosyaIndir('ks_sohbet_', ad || 'Uye', metin);
-    try { navigator.clipboard.writeText(metin).catch(indir); } catch (e) { indir(); }
+    const indir = () => { olay('öneri: pano', 'dosya olarak indirildi'); dosyaIndir('ks_sohbet_', ad || 'Uye', metin); };
+    try {
+      navigator.clipboard.writeText(metin).then(() => olay('öneri: pano', 'izinle yazıldı')).catch(h => { olay('öneri: pano', 'izin yok: ' + h); indir(); });
+    } catch (e) { indir(); }
   }
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey && e.altKey && e.shiftKey && e.code === 'KeyO')) return;
     if (window.__ksSayacSahip !== BENIM) return;
     e.preventDefault(); e.stopPropagation();
-    const akis = gAkisBul();
-    const adlar = gSohbetAdlari(akis);
-    const mesajlar = akis ? gMesajlar(akis, adlar) : [];
-    const kimlik = acikKimlik() || adlar.uye || '';
-    panoyaYaz('KS_SOHBET_V1\nkimlik\t' + kimlik + '\n' + gMetneCevir(adlar.uye || 'Üye', mesajlar).split('\n').slice(1).join('\n')
-      + (akis ? '' : '\nhata\tSohbet akışı bulunamadı'), adlar.uye);
+    let metin;
+    try {
+      const akis = gAkisBul();
+      const adlar = gSohbetAdlari(akis);
+      const mesajlar = akis ? gMesajlar(akis, adlar) : [];
+      const kimlik = acikKimlik() || adlar.uye || '';
+      olay('öneri: okundu', (adlar.uye || '?') + ', ' + mesajlar.length + ' mesaj' + (akis ? '' : ' (akış YOK)'));
+      metin = 'KS_SOHBET_V1\nkimlik\t' + kimlik + '\n' + gMetneCevir(adlar.uye || 'Üye', mesajlar).split('\n').slice(1).join('\n')
+        + (akis ? '' : '\nhata\tSohbet akışı bulunamadı');
+      panoyaYaz(metin, adlar.uye);
+    } catch (h) {
+      olay('öneri: HATA', String(h && h.message || h));
+      console.log('%c[Kısayol] Öneri için sohbet okunamadı: ' + (h && h.message), 'color:#c62828');
+      try { panoyaYaz('KS_SOHBET_V1\nkimlik\t\nhata\t' + String(h && h.message || h), ''); } catch (e2) {}
+    }
+  }, true);
+  // bazı durumlarda tuş olayı pencereye doğrudan gelir (odak hiçbir öğede değilken): orada da dinle
+  window.addEventListener('keydown', e => {
+    if (e.target !== window) return;                                   // document'a gelenler zaten yukarıda işleniyor
+    if (!(e.ctrlKey && e.altKey && e.shiftKey && e.code === 'KeyO')) return;
+    document.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, altKey: true, shiftKey: true, code: 'KeyO', key: 'O', bubbles: true }));
   }, true);
 
   // 2 saatten eski, bitmemiş kayıtlar (sayfa yenilenmiş / sohbet kaybolmuş) da kaydedilip temizlenir
@@ -793,9 +903,18 @@
   const BENIM = Date.now() + '_' + Math.random();
   window.__ksSayacSahip = BENIM;
   let tur = 0;
+  // güvenlik: odak bir şekilde gizli arşiv sayfasına geçtiyse geri al
+  function odakGeriAl() {
+    const a = document.activeElement;
+    if (a && a.tagName === 'IFRAME' && a.inert) { try { a.blur(); } catch (e) {} try { window.focus(); } catch (e) {} }
+  }
+  window.addEventListener('focusin', odakGeriAl, true);
+  // arşiv sayfalarını önceden hazırla (üye gelince beklenmesin)
+  setTimeout(() => { try { arsivCercevesi('rated_good'); arsivCercevesi('rated_bad'); } catch (e) {} }, 4000);
   const zamanlayici = setInterval(() => {
     if (window.__ksSayacSahip !== BENIM) { clearInterval(zamanlayici); return; }
     guncelle();
+    odakGeriAl();
     if (tur % 2 === 0) { try { oyAdOgren(satirlar().map(r => Object.assign(r, { kapali: satirKapali(r.satir) }))); } catch (e) {} }
     // sekme başlığına işaret: Kısayol programı sayacın (ve sürümünün) yüklü olduğunu buradan anlar
     if (!document.title.includes('⏱' + SURUM)) document.title = document.title.replace(/\s*⏱[\d.]+$/, '') + ' ⏱' + SURUM;
