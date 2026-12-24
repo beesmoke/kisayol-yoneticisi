@@ -1,0 +1,36 @@
+﻿; Kısayol Yöneticisi - güncelleme notları
+; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
+
+# 24.12.2026
+- Otomatik güncelleme: program GitHub'daki yeni sürümü kendisi bulur, "Şimdi güncelle" ile indirir (kişisel dosyalara dokunmaz)
+- Üyenin oy geçmişi: sohbeti açınca, kullanıcı adına göre arşivden kaç 👍 / 👎 aldığı sayacın yanında görünür (arka planda; yeşil beğeni, kırmızı kötü oy; hiç sohbeti olmayan üyede 0 - 0; sayaç 5.0)
+
+# 23.12.2026
+- Tema yenilendi: düğmeler, onay kutuları, kaydırıcılar ve menü çubuğu temaya uygun
+- Uyku modu paneli sadeleşti; konum ayarı sadece OCR'da, telefon ayarları sadece bildirim açıkken görünür
+- Uyku modu "Nasıl çalışır?" seçilen okuma yöntemine göre anlatıyor
+- Admin paneli her zaman açık, kilit kaldırıldı
+- Ayarlar ve Admin büyük pencerede ortalanıyor; taşan düğmeler düzeltildi
+- Üye adı ilk kullanımda da hızlı okunuyor
+- Ad sorma ve diğer yazı kutuları temaya uygun
+- Kayıp önerisi: 3 farklı birleşik öneri; isim bir mesajda bir kez
+- "Yeni kayıp" klasörüne 14 yeni metin, isim/hitap kodları eklendi
+- Kelime dosyası "kayıp öneri kelimeleri.txt" oldu ve genişletildi
+- Pencerenin altındaki durum çubuğu temaya uyumlu, açık renkli çizgi kalktı
+- Bölüm çerçevelerindeki beyaz çizgiler kalktı; bölümler sade başlık ve ince çizgiyle ayrılıyor
+- Sayaç (4.7): mesaj balonunun içinde çıkan sayaç düzeltildi; sayaç sadece soldaki sohbet listesinde görünür
+- Yenilikler düğmesi eklendi
+
+# 22.12.2026
+- Win+X'e "Kayıp yaşayan üyeler için" öneri butonu: sohbeti okur, en uygun metni önerir
+- Bir sohbette gönderilen metin tekrar önerilmez
+- Öneri için isteğe bağlı durum notu ve birleşik öneri
+- Sayaç: yeni ya da tekrar bağlanan üye doğru süreden başlıyor, aynı isimli üyeler karışmıyor
+- Geçmiş: arşivdeki sohbet doğru okunuyor (henüz tamamlanmadı)
+
+# Önceki güncellemeler
+- Sayaçta dakika halkası, 2 ve 3 dakikaya geri sayım
+- Erişim engeli (TİB) ve yeni Güvenli İnternet sorgusu
+- Uyku modunda "Sayfadan oku" / "Ekran okuma (OCR)" seçeneği, DEVAM ET düzeltmesi
+- Opera desteği, klasör çift tıklama hatası düzeltildi
+- Kısayolları QuickTextPaste'e dışa aktarma

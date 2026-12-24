@@ -1,0 +1,24 @@
+; Kısayol Yöneticisi - güncelleme listesi (program bunu okur)
+; Her güncellemede surum numarasını büyüt (ör. 2026.12.24.2)
+surum=2026.12.24.1
+dosya=Kısayol.ahk
+dosya=kayıp öneri kelimeleri.txt
+dosya=kisayol.ico
+dosya=yenilikler.txt
+dosya=lib/araclar.ahk
+dosya=lib/arayuz.ahk
+dosya=lib/btk.ahk
+dosya=lib/cekirdek.ahk
+dosya=lib/cubuk.ahk
+dosya=lib/gecmis.ahk
+dosya=lib/guncelle.ahk
+dosya=lib/guvenli.ahk
+dosya=lib/oneri.ahk
+dosya=lib/sohbet.ahk
+dosya=lib/tema.ahk
+dosya=lib/uye.ahk
+dosya=livechat/KURULUM.txt
+dosya=livechat/gecmis_oku.js
+dosya=livechat/livechat_sayac.user.js
+dosya=livechat/livechat_sayac_KOD.txt
+dosya=uyku/kapatma.py

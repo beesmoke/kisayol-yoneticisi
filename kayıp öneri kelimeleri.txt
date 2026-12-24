@@ -1,0 +1,66 @@
+﻿; ============================================================
+;  KAYIP ÖNERİ KELİMELERİ  -  '🎯 Kayıp yaşayan üyeler için' (Win+X › yeni kayıp)
+; ------------------------------------------------------------
+;  Her satır:   ÜYENİN yazabileceği kelimeler  =  KISAYOL METİNLERİNDE geçen kelimeler
+;  Üye (ya da senin notun) soldakilerden birini içerirse, sağdaki kelimeleri içeren
+;  metinler ve cümleler öne çıkar.
+;  • Kelimelerin ilk 5 harfi karşılaştırılır: kaybettim / kaybediyorum / kaybetmek aynı sayılır
+;  • İki kelimelik ifade (ör. başka site) ancak iki kelime de geçerse sayılır
+;  • Büyük / küçük harf fark etmez;  ; ile başlayan satırlar açıklamadır
+;  • Kaydettiğin an geçerli olur, programı yeniden başlatmaya gerek yok
+;  • Sağ tarafa yazdığın kelimeler 'yeni kayıp' metinlerinde GEÇMELİ, yoksa işe yaramaz
+; ============================================================
+
+; ---- Hile / müdahale şüphesi ----
+hile, hileli, hilekar, hilekâr, ayar, ayarlı, ayarlıyorsunuz, ayarlamışsınız, müdahale, müdahil, şike, şikeli, bilerek, kasıtlı, kasten, manipüle, sistem, algoritma, yazılım, admin, kontrol ediyorsunuz, elinizde, kısıyorsunuz, düşürüyorsunuz, oynuyorsunuz, oynatmıyor, oynatmıyorsunuz, vermiyor, vermiyorsunuz, kazandırmıyor, kazandırmıyorsunuz, kazandırmaz, sahte, kumpas, tuzak, düzenbaz, dolandırıcı, dolandırıcılık, dolandırıyorsunuz, çalıyorsunuz, soygun, rtp = müdahale, rastgele, sağlayıcı, otomatik, şüphe, değiştiremez, etkisi, sistemi, firmalar, kimse, herhangi
+
+; ---- Kayıp / para gitti ----
+kaybettim, kaybediyorum, kaybettiğim, kayıp, kayıptayım, battım, batırdım, batık, eksi, eksideyim, sıfırlandım, sıfır, bitti, bitirdim, gitti, uçtu, eridi, yedi, yuttu, yiyor, götürdü, tüketti, yandım, param, paramı, bakiye, bakiyem, yatırdım, yatırdığım, yatırım, maaşım, hepsi gitti, alamadım, çıkaramadım, çevirmedi, döndürmedi, vurmadı, gelmedi, tutmadı, yapamadım, yapamıyorum, yapamıyon, katlayamadım, kazanamadım, kazanamıyorum = kayıp, kayıpların, kaybı, üzdüğünü, yaşadığınız, durumun
+
+; ---- Sinir / hakaret ----
+sinir, sinirliyim, sinirlendim, delirdim, çıldırdım, rezil, rezalet, saçma, berbat, beter, yazıklar, utanmaz, utanmıyor, lanet, kahrolsun, helal etmiyorum, hakkımı helal, beddua, lan, amk, aq, mk, siktir, salak, gerizekalı, şerefsiz, haysiyetsiz, namussuz, hırsız, hırsızlar, yalancı, yalan = sinir, gergin, zorladığını, kırgın, hissetmenizi, anlıyorum
+
+; ---- Bıkkınlık / yorgunluk ----
+bıktım, yoruldum, yetti, usandım, tükendim, dayanamıyorum, kafayı yiyeceğim, kafam gitti, uyuyamıyorum, mahvoldum, perişan, bitik, sabrım = yorduğunu, yorgun, yıpratmamanız, zorladığını, mola, ara, sakin
+
+; ---- Üzüntü ----
+üzgünüm, üzüldüm, ağlıyorum, ağladım, moralim, morali, kötüyüm, mutsuz, çaresiz, umutsuz, kahroldum, yıkıldım = üzdüğünü, kırgın, hissediyorum, yaşadığınız, görüyorum
+
+; ---- Aynı cevap / robot / geçiştirme ----
+aynı şey, aynı cevap, aynı mesaj, tekrar tekrar, ezber, ezberlenmiş, kopyala, kopyala yapıştır, robot, bot musun, makine, hazır mesaj, otomatik mesaj, geçiştirme, geçiştiriyorsun, geçiştiriyorsunuz, oyalıyorsun, oyalama, muhatap, insanla görüşmek, yetkili, üst yetkili, müdür = tekrar, değişmediğini, bozucu, geçiştiriyormuşum, okuyorum, yazdıklarınızı
+
+; ---- Borç / aile / ciddi durum ----
+borç, borçlandım, borcum, kredi, kredi kartı, faiz, icra, maaş, kira, evim, arabam, ailem, eşim, karım, kocam, çocuğum, çocuklarım, annem, babam, düğün, harçlık = önemli, huzurunuzdan, kendinize, iyi, olmanız, hiçbir, sağlıklı
+
+; ---- Kaybı geri çıkarma isteği ----
+telafi, çıkarmak, çıkaracağım, çıkarmam lazım, geri almak, geri alacağım, kurtarmak, kurtaracağım, son kez, son defa, yatıracağım, tekrar yatıracağım, katlayacağım, zararımı, zararı, acısını = telafi, devam, yıpratıyor, insanı, ayırmanız, sağlıklı, bugün
+
+; ---- Bırakma / şikayet / tehdit ----
+hesabımı kapatın, kapatacağım, gidiyorum, bırakıyorum, bıraktım, siliyorum, girmeyeceğim, başka site, rakip, şikayet, şikayet edeceğim, şikayetvar, avukat, savcılık, dava, mahkeme, polis, btk = dürüst, açık, sağlayıcı, rastgele, otomatik, önemli
+
+; ---- Şans / seri / 'ne zaman döner' ----
+seri, sıra, sıram, sıra bende, dönecek, döner, ne zaman, önceki, art arda, üst üste, sürekli, her seferinde, bir kere bile, hiç vermedi, hiç kazanmadım, kazandıktan sonra = bağımsızdır, önceki, turu, sonraki, etkilemez, şansa
+
+; ---- Oyun adları ----
+slot, casino, kumarhane, rulet, blackjack, bakara, poker, aviator, bonanza, sweet bonanza, olympus, gates of olympus, zeus, starlight, sugar rush, big bass, crash, spin, free spin, freespin, bonus buy, çark, krupiye, canlı casino = oyunlar, sağlayıcı, turu, oyun, sonuçlar
+
+; ---- Teşekkür / vedalaşma ----
+teşekkür, teşekkürler, sağol, sağolun, eyvallah, anladım, iyi akşamlar, iyi geceler, iyi günler, görüşürüz, hoşçakal, kib = teşekkür, konuştuğunuz, buradayız, bakın
+
+; ---- 'Sizde / sitenizde' (siteyi suçlama) ----
+sizde, sitenizde, siteniz, burada, buradan, sizin site = sitemizdeki, sağlayıcı, oyunlar
+
+; ---- Hangi oyun / tavsiye isteme ----
+hangi oyun, ne oynayayım, ne oynasam, tavsiye, öner, önerin, kazandıran, veren oyun, taktik, strateji, saat kaçta = tahmin, önermek, tavsiye, kazandıracağını, mümkün
+
+; ---- Maddi zorluk ----
+maddi, param yok, parasızım, zor durumdayım, geçinemiyorum, faturam, ödeyemiyorum = maddi, zorlandığınız, korumanız, değerli, zorlamamanız
+
+; ---- Yatırım anı / kazanç sonrası kayıp ----
+yatırır yatırmaz, yatırınca, yatırdığım an, yatırdıktan sonra, kazandığımı geri, geri aldınız, kazandıktan sonra, çekim yapınca = yatırım, zamanına, tutarına, kazancınızın, ardından, kazanmış
+
+; ---- Bırakma kararı ----
+oynamayacağım, oynamıycam, bıraktım artık, bırakacağım, son kez oynadım, tövbe = karar, saygı, değerli, adım, huzurunuz
+
+; ---- Krupiye / canlı yayın ----
+krupiye, dealer, canlı yayın, kamera, kart dağıtımı, top, masa = canlı, stüdyolarından, gerçek, zamanlı, yayınlanır, akışına
