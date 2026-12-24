@@ -1,6 +1,6 @@
 ; Kısayol Yöneticisi - güncelleme listesi (program bunu okur)
 ; Her güncellemede surum numarasını büyüt (ör. 2026.12.24.2)
-surum=2026.12.24.1
+surum=2026.12.24.2
 dosya=Kısayol.ahk
 dosya=kayıp öneri kelimeleri.txt
 dosya=kisayol.ico

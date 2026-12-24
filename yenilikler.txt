@@ -2,6 +2,7 @@
 ; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
 
 # 24.12.2026
+- Oy geçmişi düzeltmesi: daha önce sohbeti olan üyede 0 - 0 görünme hatası giderildi (sayaç 5.1)
 - Otomatik güncelleme: program GitHub'daki yeni sürümü kendisi bulur, "Şimdi güncelle" ile indirir (kişisel dosyalara dokunmaz)
 - Üyenin oy geçmişi: sohbeti açınca, kullanıcı adına göre arşivden kaç 👍 / 👎 aldığı sayacın yanında görünür (arka planda; yeşil beğeni, kırmızı kötü oy; hiç sohbeti olmayan üyede 0 - 0; sayaç 5.0)
 

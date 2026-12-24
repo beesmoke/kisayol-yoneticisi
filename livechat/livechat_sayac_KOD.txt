@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      5.0
+// @version      5.1
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '5.0';
+  const SURUM = '5.1';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -398,7 +398,7 @@
   //   /archives?query=KULLANICIADI&rate=rated_good   ve   …&rate=rated_bad
   // açılıp "N chats" sayıları alınır, sayacın yanında  👍 N  👎 N  gösterilir. Ekranın değişmez.
   // Sonuç 3 saat hatırlanır (localStorage); sohbet bitince o üyenin sonucu yenilenir.
-  const OY_ANAHTAR = 'ksOy_v1', OY_SURE = 3 * 3600 * 1000, OY_HATA_SURE = 10 * 60 * 1000;
+  const OY_ANAHTAR = 'ksOy_v2', OY_SURE = 3 * 3600 * 1000, OY_HATA_SURE = 10 * 60 * 1000;
   let oylar = {};
   try { oylar = JSON.parse(localStorage.getItem(OY_ANAHTAR) || '{}'); } catch (e) { oylar = {}; }
   for (const k in oylar) if (oylar[k].yukleniyor || Date.now() - (oylar[k].zaman || 0) > OY_SURE) delete oylar[k];
@@ -450,7 +450,7 @@
       f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;opacity:0;pointer-events:none;border:0';
       f.src = location.origin + '/archives?query=' + encodeURIComponent(ad) + '&rate=' + oran;
       const bas = Date.now();
-      let bitti = false, son = null, ayni = 0, aramaZamani = 0;
+      let bitti = false, son = null, ayni = 0, aramaZamani = 0, sonOkunan = null;
       const bitir = v => {
         if (bitti) return;
         bitti = true;
@@ -467,16 +467,21 @@
         const giris = [...d.querySelectorAll('input')].find(x => x.value && x.value.trim().toLowerCase() === ad.toLowerCase());
         if (!giris) { son = null; ayni = 0; aramaZamani = 0; return; }        // arama henüz uygulanmadı
         if (!aramaZamani) aramaZamani = Date.now();
-        let deger = null;
-        const w = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
-        let n, m;
-        while ((n = w.nextNode())) {
-          const t = n.data.trim();
-          if ((m = /^(\d[\d.,]*)\s+chats?$/i.exec(t))) { deger = parseInt(m[1].replace(/[.,]/g, ''), 10); break; }
-          if (/\bno (chats|results|archives|conversations)\b|nothing (was )?found|no matching|couldn.?t find|0 results|bulunamad/i.test(t)) { deger = 0; break; }
+        // "2 chats" yazısı sayfada iki ayrı parça olabilir ("2" + " chats"): kutunun TAMAMININ yazısına bakılır
+        let deger = null, m;
+        for (const el of d.querySelectorAll('div, span, p, small, label, h1, h2, h3, h4, h5, h6')) {
+          if (el.childElementCount > 4) continue;
+          const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (t.length > 20) continue;
+          if ((m = /^(\d[\d.,]*) ?chats?$/i.exec(t))) { deger = parseInt(m[1].replace(/[.,]/g, ''), 10); break; }
         }
-        // hiç sohbeti olmayan üye: arama uygulandı ama sayı yazısı hiç çıkmadı -> 0
-        if (deger === null && Date.now() - aramaZamani > 9000) return bitir(0);
+        if (deger === null) {
+          const tum = (d.body.innerText || '').slice(0, 4000);
+          if (/\bno (chats|results|archives|conversations)\b|nothing (was )?found|no matching|couldn.?t find|0 results|bulunamad/i.test(tum)) deger = 0;
+        }
+        sonOkunan = deger;
+        // hiç sohbeti olmayan üye: arama uygulandı ama 15 sn boyunca hiçbir sayı yazısı çıkmadı -> -1 (tahmini 0)
+        if (deger === null && Date.now() - aramaZamani > 15000) return bitir(-1);
         if (deger === null || deger > 400) { son = null; ayni = 0; return; }   // 400+: aramasız toplam sayı (henüz yüklenmedi)
         if (deger === son) ayni++; else { son = deger; ayni = 0; }
         if (ayni >= 5 && Date.now() - bas > 5000) bitir(deger);                // 2,5 sn boyunca aynı kaldı
@@ -491,7 +496,12 @@
     const ad = oyKuyruk.shift();
     try {
       const [iyi, kotu] = await Promise.all([oySayisiAl(ad, 'rated_good'), oySayisiAl(ad, 'rated_bad')]);
-      oylar[ad] = (iyi === null || kotu === null) ? { hata: true, zaman: Date.now() } : { iyi, kotu, zaman: Date.now() };
+      if (iyi === null || kotu === null) oylar[ad] = { hata: true, zaman: Date.now() };
+      else {
+        // -1 = sayı yazısı hiç bulunamadı: büyük ihtimalle hiç sohbeti yok (0), ama kesin değil -> kısa süre hatırlanır
+        const tahmini = iyi < 0 || kotu < 0;
+        oylar[ad] = { iyi: Math.max(0, iyi), kotu: Math.max(0, kotu), zaman: Date.now(), tahmini };
+      }
     } catch (e) {
       oylar[ad] = { hata: true, zaman: Date.now() };
     }
@@ -504,7 +514,7 @@
 
   function oyIste(ad) {
     const k = oylar[ad];
-    if (k && (k.yukleniyor || Date.now() - (k.zaman || 0) < (k.hata ? OY_HATA_SURE : OY_SURE))) return;
+    if (k && (k.yukleniyor || Date.now() - (k.zaman || 0) < (k.hata || k.tahmini ? OY_HATA_SURE : OY_SURE))) return;
     oylar[ad] = { yukleniyor: true, zaman: Date.now() };
     if (!oyKuyruk.includes(ad)) oyKuyruk.push(ad);
     oyIsle();
