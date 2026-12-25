@@ -59,7 +59,7 @@ GuiOlustur() {
     btnYenilik := G.Add("Text", "x+4 yp w140 h30 Center 0x200", "🆕  Yenilikler")
     ; "Güncelleme": GitHub'da yeni sürüm var mı bakar; varsa «Yükle / İptal» sorar (guncelle.ahk)
     ; (sağ üst köşede durur; yeri pencere boyutuna göre ayarlanır)
-    btnGuncelle := G.Add("Text", "x800 y6 w170 h30 Center 0x200", "🔄  Güncelleme")
+    btnGuncelle := G.Add("Text", "x760 y6 w250 h30 Center 0x200", "⟳  Güncelleştirmeleri denetle")
     G.SetFont("s12 bold")
     txtUygulama := G.Add("Text", "x600 y8 w400 h26 Right", "Kısayol Yöneticisi")
     G.SetFont("s9 norm")
@@ -221,11 +221,12 @@ Yerlestir(g, mm, w, h) {
     lw := Max(440, Round(w * 0.34)), rx := lw + 20, rw := w - rx - 12
     cw := Max(110, Round((lw - 16) * 0.27)), tvW := lw - 2 * cw - 16   ; ağaç | çubuk | notlar
     cx := 10 + tvW + 8, nx := cx + cw + 8
-    gx := w - 12 - 170                       ; «Güncelleme» düğmesi en sağda
+    gx := w - 12 - 250                       ; «Güncelleştirmeleri denetle» düğmesi en sağda
     btnGuncelle.Move(gx, 6)
-    ux := Max(594, w - 456)                  ; sekmelerin (Yenilikler dahil) üstüne binmesin
-    txtSurum.Move(gx - 70, 15)                  ; sürüm: düğmenin hemen solunda
-    txtUygulama.Move(ux, 10, gx - 76 - ux)
+    ux := 594                                ; sekmelerin (Yenilikler dahil) üstüne binmesin
+    txtSurum.Move(gx - 70, 15)               ; sürüm: düğmenin hemen solunda
+    txtUygulama.Move(ux, 10, Max(gx - 76 - ux, 1))
+    txtUygulama.Visible := gx - 76 - ux >= 170   ; dar pencerede başlık sığmazsa gizlenir
     btnKilit.Move(w - 42, 7)
     SB.Yerlestir(w, h + u)
     txtGrup.Move(10, u + 10, tvW)

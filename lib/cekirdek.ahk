@@ -140,7 +140,7 @@ TepsiMenusuKur() {
     IceMenu.Add("QuickTextPaste .ini dosyasından...", (*) => QtpIceAktar("dosya"))
     IceMenu.Add("Panodaki QuickTextPaste metninden", (*) => QtpIceAktar("pano"))
     tm.Add("İçe aktar", IceMenu)
-    tm.Add("🔄 Güncellemeleri denetle", (*) => GuncellemeDenetle(false))
+    tm.Add("⟳ Güncelleştirmeleri denetle", (*) => GuncellemeElle())
     tm.Add("Yedek klasörünü aç", (*) => YedekKlasoruAc())
     tm.Add("Hata günlüğü", (*) => LogGoster())
     tm.Add()

@@ -7,7 +7,7 @@
 ;      dosya=lib/arayuz.ahk
 ;      ...
 ;  Program açılınca (ve 3 saatte bir) guncelleme.txt'ye bakar. Sürüm, bilgisayardaki
-;  surum.txt'den yeniyse "Yeni güncelleme var" penceresi çıkar; "Şimdi güncelle" denince:
+;  surum.txt'den yeniyse "Güncelleştirme mevcut" penceresi çıkar; "Şimdi yükle" denince:
 ;    1) listedeki dosyalar indirilir (biri bile inmezse hiçbir şey değişmez)
 ;    2) eski dosyalar yedek\guncelleme_oncesi_<eski sürüm>\ klasörüne kopyalanır
 ;    3) yeni dosyalar yerine konur, surum.txt yazılır, program yeniden başlar
@@ -69,9 +69,9 @@ GuncellendiGoster() {
         }
         kisa .= st "`n"
     }
-    Log("BILGI", "Güncelleme sonrası açıldı: " (ad != "" ? ad " / " : "") surum)
-    Bildir("Program güncellendi", "Kullandığın sürüm: " (ad != "" ? ad "   (" surum ")" : surum)
-        . (kisa != "" ? "`n`nYenilikler:`n" RTrim(kisa, "`n") : ""), "tamam", "Güncelleme tamamlandı")
+    Log("BILGI", "Güncelleştirme sonrası açıldı: " (ad != "" ? ad " / " : "") surum)
+    Bildir("Güncelleştirme tamamlandı", "Kısayol Yöneticisi " (ad != "" ? ad : surum) " sürümüne güncelleştirildi."
+        . (kisa != "" ? "`n`nBu sürümdeki yenilikler:`n" RTrim(kisa, "`n") : ""), "tamam", "Güncelleştirme")
 }
 
 ; programın genel sürüm adı (ör. "v1.0"): surum_adi.txt (her güncellemede GitHub'dan gelir)
@@ -168,19 +168,56 @@ GuncellemeIste(adres, ikili := false) {
 }
 
 ; ---------- denetle ----------
-; üstteki «🔄 Güncelleme» düğmesi: elle denetle (sonucu her zaman söyler)
-GuncellemeElle() {
+; Sağ üstteki düğme ve tepsi menüsü: elle denetle. Sonuç düğmenin üstünde ve durum
+; çubuğunda gösterilir (pencere kapalıysa Windows bildirimiyle).
+GuncellemeElle(*) {
     static calisiyor := false
     if calisiyor
         return
     calisiyor := true
-    GuncelleButonYazi("⏳  Denetleniyor…")
-    try GuncellemeDenetle(false)
+    ani := {n: 0}                                     ; iç fonksiyon yazabilsin diye nesne
+    SetTimer(Animasyon, 350)
+    Animasyon()
+    try sonuc := GuncellemeDenetle(false)
+    catch as e
+        sonuc := {durum: "hata", mesaj: e.Message}
+    SetTimer(Animasyon, 0)
     calisiyor := false
-    GuncelleButonYazi()
+    gorunur := IsSet(G) && IsObject(G) && DllCall("IsWindowVisible", "Ptr", G.Hwnd)
+    switch sonuc.durum {
+        case "guncel":
+            GuncelleButonYazi("✓  Program güncel")
+            if gorunur {
+                try SB.SetText("  ✓ Kısayol Yöneticisi güncel  —  " SurumMetni())
+            } else
+                TrayTip("Kullandığın sürüm: " SurumMetni(), "Kısayol Yöneticisi güncel", "Iconi")
+            SetTimer(() => GuncelleButonYazi(), -4000)
+        case "hata":
+            GuncelleButonYazi("⚠  Denetlenemedi")
+            if gorunur {
+                try SB.SetText("  ⚠ Güncelleştirmeler denetlenemedi  —  " sonuc.mesaj)
+            } else
+                TrayTip(sonuc.mesaj, "Güncelleştirmeler denetlenemedi", "Iconx")
+            SetTimer(() => GuncelleButonYazi(), -6000)
+        default:
+            GuncelleButonYazi()
+    }
+
+    Animasyon() {
+        if GuncellemeBekliyor()                       ; yeni sürüm bulundu: düğme «mevcut» yazısında kalsın
+            return
+        ani.n := Mod(ani.n, 3) + 1
+        GuncelleButonYazi("Denetleniyor" SubStr("...", 1, ani.n) SubStr("   ", 1, 3 - ani.n))
+    }
 }
 
-; yeni sürüm bulundu ama henüz yüklenmedi mi (düğme yeşil görünür)
+; yüklü sürüm, okunaklı: "v1.1  (2026.12.25.10)"
+SurumMetni() {
+    ad := ProgramSurumAdi(), s := YerelSurum()
+    return ad != "" ? ad "  (" s ")" : s
+}
+
+; GitHub'da bulunan ama henüz yüklenmemiş sürüm ("" = yok). Düğme bu sırada vurgulu görünür.
 GuncellemeBekliyor(deger := "") {
     static bekliyor := false
     if deger != ""
@@ -188,32 +225,42 @@ GuncellemeBekliyor(deger := "") {
     return bekliyor
 }
 
+GuncellemeYeniAd(deger := "") {
+    static ad := ""
+    if deger != ""
+        ad := deger = "-" ? "" : deger
+    return ad
+}
+
 GuncelleButonYazi(yazi := "") {
     global btnGuncelle
     if !IsSet(btnGuncelle)
         return
+    if yazi = ""
+        yazi := GuncellemeBekliyor()
+            ? "⬆  Güncelleştirme mevcut" (GuncellemeYeniAd() != "" ? "  ·  " GuncellemeYeniAd() : "")
+            : "⟳  Güncelleştirmeleri denetle"
     try {
-        btnGuncelle.Text := yazi != "" ? yazi : GuncellemeBekliyor() ? "⬆  Güncelleme var!" : "🔄  Güncelleme"
+        btnGuncelle.Text := yazi
         SekmeRenkle()
     }
 }
 
+; GitHub'daki guncelleme.txt'ye bakar.
+;   sessiz = true : arka plan denetimi. Yeni sürüm varsa düğme vurgulanır + bir kez Windows bildirimi.
+;   sessiz = false: elle denetim. Yeni sürüm varsa yükleme penceresi açılır.
+; Dönüş: {durum: "guncel" | "var" | "hata" | "ayarsiz", mesaj}
 GuncellemeDenetle(sessiz := true, *) {
-    static sorulan := ""                               ; bu oturumda "Sonra" denen sürüm tekrar sorulmaz
+    static bildirilen := ""                          ; arka planda bildirimi yapılmış sürüm
     kaynak := GuncellemeKaynagi()
-    if kaynak = "" {
-        if !sessiz
-            Bildir("Güncelleme ayarlı değil", "Güncellemelerin indirileceği GitHub adresi henüz ayarlanmamış.", "uyari", "Güncelleme")
-        return
-    }
+    if kaynak = ""
+        return {durum: "hata", mesaj: "güncelleştirme adresi ayarlanmamış"}
     kaynak := GuncellemeTaban(GuncellemeTazeKaynak(kaynak))    ; önbelleğe takılmadan en son yüklenen
     try {
         metin := GuncellemeIste(kaynak "guncelleme.txt")
     } catch as e {
-        Log("UYARI", "Güncelleme denetlenemedi: " e.Message)
-        if !sessiz
-            Bildir("Güncelleme denetlenemedi", "İnternet bağlantını kontrol et.`n`n" e.Message, "uyari", "Güncelleme")
-        return
+        Log("UYARI", "Güncelleştirme denetlenemedi: " e.Message)
+        return {durum: "hata", mesaj: "sunucuya ulaşılamadı, internet bağlantını kontrol et"}
     }
     surum := "", dosyalar := [], ad := ""
     for satir in StrSplit(StrReplace(metin, "`r"), "`n") {
@@ -227,33 +274,29 @@ GuncellemeDenetle(sessiz := true, *) {
     }
     if surum = "" || !dosyalar.Length {
         Log("UYARI", "guncelleme.txt okunamadı (sürüm ya da dosya listesi yok)")
-        if !sessiz
-            Bildir("Güncelleme bilgisi bozuk", "GitHub'daki guncelleme.txt dosyasında sürüm ya da dosya listesi yok.", "uyari", "Güncelleme")
-        return
+        return {durum: "hata", mesaj: "güncelleştirme bilgisi okunamadı"}
     }
     yerel := YerelSurum()
     if !SurumYeniMi(surum, yerel) {
-        GuncellemeBekliyor(false), GuncelleButonYazi()
-        if !sessiz
-            Bildir("Program güncel", "Kullandığın sürüm: " (ProgramSurumAdi() != "" ? ProgramSurumAdi() "   (" yerel ")" : yerel), "tamam", "Güncelleme")
-        return
+        GuncellemeBekliyor(false), GuncellemeYeniAd("-"), GuncelleButonYazi()
+        return {durum: "guncel", mesaj: ""}
     }
-    GuncellemeBekliyor(true), GuncelleButonYazi()     ; düğmede «Güncelleme var!» yazsın
+    yeniAd := ad != "" ? "v" LTrim(ad, "vV") : surum
+    GuncellemeBekliyor(true), GuncellemeYeniAd(yeniAd), GuncelleButonYazi()
     if sessiz {
-        ; arka plan denetimi: sohbetin ortasında pencere açıp yazdığın şeyi (Enter) kapmasın diye
-        ; sadece Windows bildirimi gösterilir (her yeni sürüm için bir kez); yüklemek için düğmeye basılır
-        if sorulan != surum {
-            sorulan := surum
-            TrayTip("Yeni sürüm: " (ad != "" ? "v" LTrim(ad, "vV") : surum) "`nYüklemek için sağ üstteki «⬆ Güncelleme var!» düğmesine bas.", "🔄 Yeni güncelleme var", "Iconi")
-            Log("BILGI", "Yeni güncelleme bulundu: " surum)
+        ; arka plan: sohbetin ortasında pencere açıp yazılanı (Enter) kapmasın diye sadece bildirim
+        if bildirilen != surum {
+            bildirilen := surum
+            TrayTip("Kısayol Yöneticisi " yeniAd " yüklenmeye hazır.`nYüklemek için sağ üstteki «Güncelleştirme mevcut» düğmesine tıkla.", "Güncelleştirme mevcut", "Iconi")
+            Log("BILGI", "Yeni güncelleştirme bulundu: " surum)
         }
-        return
+        return {durum: "var", mesaj: ""}
     }
-    sorulan := surum
     notlar := ""
     try notlar := GuncellemeNotlari(GuncellemeIste(GuncellemeAdres("yenilikler.txt")))
-    if GuncellemeSor(ad != "" ? "v" LTrim(ad, "vV") : surum, ProgramSurumAdi() != "" ? ProgramSurumAdi() : yerel, notlar)
+    if GuncellemeSor(yeniAd, ProgramSurumAdi() != "" ? ProgramSurumAdi() : yerel, notlar)
         GuncellemeUygula(surum, dosyalar, ad)
+    return {durum: "var", mesaj: ""}
 }
 
 ; yenilikler.txt'nin ilk bölümü (en yeni tarih) -> kısa metin
@@ -273,55 +316,106 @@ GuncellemeNotlari(metin) {
     return RTrim(s, "`n")
 }
 
-; "Yeni güncelleme var" penceresi -> true = şimdi güncelle
-GuncellemeSor(surum, yerel, notlar) {
+; "Güncelleştirme mevcut" penceresi  ->  true = şimdi yükle
+GuncellemeSor(yeniAd, yerelAd, notlar) {
+    t := AktifTema()
     sonuc := {v: false}
-    g := Gui("+AlwaysOnTop -MinimizeBox", "Güncelleme")
-    g.MarginX := 20, g.MarginY := 16
+    sahip := (IsSet(G) && IsObject(G) && DllCall("IsWindowVisible", "Ptr", G.Hwnd)) ? G : ""
+    g := Gui((sahip ? "+Owner" sahip.Hwnd " " : "") "+AlwaysOnTop -MinimizeBox", "Güncelleştirme")
+    g.MarginX := 24, g.MarginY := 20
+    g.SetFont("s24", "Segoe UI Symbol")
+    ikon := g.Add("Text", "x24 y20 w44 h44 Center 0x200", "⬆")
     g.SetFont("s14 bold", "Segoe UI")
-    TemaBaslik(g.Add("Text", "w520", "🔄  Yeni güncelleme var"))
-    g.SetFont("s9 norm")
-    TemaSoluk(g.Add("Text", "w520 y+2", "Yeni sürüm: " surum "     •     Senin sürümün: " yerel))
-    if notlar != "" {
-        g.SetFont("s10 bold")
-        g.Add("Text", "w520 y+14", "Yenilikler")
-        g.SetFont("s10 norm")
-        g.Add("Text", "w520 y+4", notlar)
-    }
-    g.SetFont("s9 norm")
-    TemaSoluk(g.Add("Text", "w520 y+14", "Kısayolların, ayarların ve notların değişmez. Eski dosyalar yedek klasörüne alınır, program kendini yeniden başlatır."))
-    g.SetFont("s10 bold")
-    bt := g.Add("Button", "x" (20 + 520 - 286) " y+16 w160 h34 Default", "⬇  Yükle")
+    baslik := g.Add("Text", "x80 y18 w440", "Güncelleştirme mevcut")
     g.SetFont("s10 norm")
-    sn := g.Add("Button", "x+8 w118 h34", "İptal")
-    evet(*) {
-        sonuc.v := true
-        g.Destroy()
-    }
-    bt.OnEvent("Click", evet)
+    g.Add("Text", "x80 y+2 w440", "Kısayol Yöneticisi " yeniAd " yüklenmeye hazır.")
+    ; sürüm satırı
+    g.SetFont("s9 norm")
+    TemaSoluk(g.Add("Text", "x80 y+10 w90", "Yüklü sürüm"))
+    TemaSoluk(g.Add("Text", "x+10 yp w90", "Yeni sürüm"))
+    g.SetFont("s11 norm")
+    g.Add("Text", "x80 y+0 w90", yerelAd)
+    g.SetFont("s11 bold")
+    yeniYazi := g.Add("Text", "x+10 yp w200", yeniAd)
+    ; yenilikler
+    TemaCizgi(g.Add("Text", "x24 y+16 w496 h1"))
+    g.SetFont("s10 bold")
+    g.Add("Text", "x24 y+12 w496", "Bu sürümdeki yenilikler")
+    g.SetFont("s10 norm")
+    liste := notlar != "" ? StrReplace(notlar, "`n", "`r`n") : "Bu sürüm için not eklenmemiş."
+    g.Add("Edit", "x24 y+6 w496 h150 ReadOnly Multi VScroll -WantReturn -E0x200 +Border", liste)
+    g.SetFont("s9 norm")
+    TemaSoluk(g.Add("Text", "x24 y+10 w496", "Kısayolların, ayarların ve notların korunur. Mevcut dosyalar yedek klasörüne alınır; işlem bitince program kendini yeniden başlatır."))
+    ; düğmeler
+    g.SetFont("s10 bold")
+    bt := g.Add("Button", "x" (24 + 496 - 272) " y+18 w140 h34 Default", "Şimdi yükle")
+    g.SetFont("s10 norm")
+    sn := g.Add("Button", "x+8 w124 h34", "Daha sonra")
+    bt.OnEvent("Click", (*) => (sonuc.v := true, g.Destroy()))
     sn.OnEvent("Click", (*) => g.Destroy())
     g.OnEvent("Escape", (*) => g.Destroy())
     g.OnEvent("Close", (*) => g.Destroy())
     TemaUygula(g)
     try PencereSimgesi(g)
+    ikon.SetFont("c" t.vurgu), baslik.SetFont("c" t.vurgu), yeniYazi.SetFont("c" t.vurgu)
     h := g.Hwnd
-    EkrandaGoster(g, "AutoSize")
+    if sahip
+        sahip.Opt("+Disabled")
+    EkrandaGoster(g, "w544")
+    bt.Focus()
     WinWaitClose("ahk_id " h)
+    if sahip {
+        sahip.Opt("-Disabled")
+        try WinActivate("ahk_id " sahip.Hwnd)
+    }
     return sonuc.v
+}
+
+; Güncelleştirme sırasında ilerleme penceresi: .Yaz(metin, deger) / .Kapat()
+GuncellemeIlerleme(toplam) {
+    t := AktifTema()
+    g := Gui("+AlwaysOnTop -MinimizeBox -SysMenu", "Güncelleştiriliyor")
+    g.MarginX := 24, g.MarginY := 20
+    g.SetFont("s12 bold", "Segoe UI")
+    bas := g.Add("Text", "x24 y20 w420", "Kısayol Yöneticisi güncelleştiriliyor")
+    g.SetFont("s10 norm")
+    durum := g.Add("Text", "x24 y+8 w420", "Hazırlanıyor…")
+    cubuk := g.Add("Progress", "x24 y+10 w420 h6 Range0-" Max(toplam, 1) " c" t.vurgu " Background" (t.koyu ? "3A3A3C" : "DADDE1"), 0)
+    g.SetFont("s9 norm")
+    TemaSoluk(g.Add("Text", "x24 y+10 w420", "Lütfen programı kapatma."))
+    TemaUygula(g)
+    try PencereSimgesi(g)
+    bas.SetFont("c" t.vurgu)
+    EkrandaGoster(g, "w468")
+    o := {}
+    o.DefineProp("Yaz", {Call: Yaz})
+    o.DefineProp("Kapat", {Call: Kapat})
+    return o
+
+    Yaz(this, metin, deger := -1) {
+        durum.Value := metin
+        if deger >= 0
+            cubuk.Value := deger
+    }
+    Kapat(this) {
+        try g.Destroy()
+    }
 }
 
 ; ---------- uygula ----------
 GuncellemeUygula(surum, dosyalar, ad := "") {
     gecici := A_Temp "\ks_guncelleme_" A_TickCount
     yedek := A_ScriptDir "\yedek\guncelleme_oncesi_" RegExReplace(YerelSurum(), "[^\w.]", "_") "_" FormatTime(, "yyyy-MM-dd_HH-mm")
-    TrayTip("Güncelleme indiriliyor…", "Kısayol Yöneticisi")
+    toplam := dosyalar.Length
+    ip := GuncellemeIlerleme(toplam * 2)
     ; 1) hepsini indir (biri bile inmezse dur, hiçbir şey değişmesin)
     liste := []
     try {
         DirCreate(gecici)
-        for yol in dosyalar {
+        for n, yol in dosyalar {
+            ip.Yaz("Dosyalar indiriliyor…  (" n " / " toplam ")", n - 1)
             if GuncellemeKorunanMi(yol) {
-                Log("UYARI", "Güncelleme: korunan dosya atlandı: " yol)
+                Log("UYARI", "Güncelleştirme: korunan dosya atlandı: " yol)
                 continue
             }
             govde := GuncellemeIste(GuncellemeAdres(yol), true)
@@ -337,15 +431,17 @@ GuncellemeUygula(surum, dosyalar, ad := "") {
             liste.Push([yol, hedefGecici])
         }
     } catch as e {
-        Log("HATA", "Güncelleme indirilemedi: " e.Message)
+        ip.Kapat()
+        Log("HATA", "Güncelleştirme indirilemedi: " e.Message)
         try DirDelete(gecici, true)
-        Bildir("Güncelleme indirilemedi", "Hiçbir dosya değiştirilmedi.`n`n" e.Message, "hata", "Güncelleme")
+        Bildir("Güncelleştirme indirilemedi", "Hiçbir dosya değiştirilmedi; program olduğu gibi çalışmaya devam ediyor.`n`nAyrıntı: " e.Message, "hata", "Güncelleştirme")
         return
     }
     ; 2) eskileri yedekle, 3) yenileri koy (sorun çıkarsa yedekten geri al)
     konan := []
     try {
-        for o in liste {
+        for n, o in liste {
+            ip.Yaz("Dosyalar yerleştiriliyor…  (" n " / " liste.Length ")", toplam + n)
             hedef := A_ScriptDir "\" StrReplace(o[1], "/", "\")
             SplitPath(hedef, , &klasor)
             DirCreate(klasor)
@@ -362,20 +458,21 @@ GuncellemeUygula(surum, dosyalar, ad := "") {
         if ad != ""                                    ; genel sürüm adı (dosya listesinde unutulsa da yazılsın)
             FileOpen(A_ScriptDir "\surum_adi.txt", "w", "UTF-8-RAW").Write(LTrim(ad, "vV"))
     } catch as e {
-        Log("HATA", "Güncelleme yazılamadı, geri alınıyor: " e.Message)
+        ip.Kapat()
+        Log("HATA", "Güncelleştirme yazılamadı, geri alınıyor: " e.Message)
         for yol in konan {
             y := yedek "\" StrReplace(yol, "/", "\")
             if FileExist(y)
                 try FileCopy(y, A_ScriptDir "\" StrReplace(yol, "/", "\"), true)
         }
         try DirDelete(gecici, true)
-        Bildir("Güncelleme yapılamadı", "Dosyalar eski hâline döndürüldü.`n`n" e.Message, "hata", "Güncelleme")
+        Bildir("Güncelleştirme tamamlanamadı", "Değiştirilen dosyalar eski hâline döndürüldü; program olduğu gibi çalışmaya devam ediyor.`n`nAyrıntı: " e.Message, "hata", "Güncelleştirme")
         return
     }
     try DirDelete(gecici, true)
-    Log("BILGI", "Güncellendi: " surum " (" konan.Length " dosya). Eski dosyalar: " yedek)
-    TrayTip("Sürüm " surum " yüklendi, program yeniden başlıyor.", "Güncelleme tamam")
-    try FileOpen(GuncellemeSonrasiAcDosyasi(), "w").Write("1")   ; yeniden açılınca pencere görünsün
-    Sleep(1200)
+    Log("BILGI", "Güncelleştirildi: " surum " (" konan.Length " dosya). Eski dosyalar: " yedek)
+    ip.Yaz("Tamamlandı. Program yeniden başlatılıyor…", toplam * 2)
+    try FileOpen(GuncellemeSonrasiAcDosyasi(), "w").Write("1")   ; yeniden açılınca pencere + bilgi gelsin
+    Sleep(1000)
     Reload()
 }
