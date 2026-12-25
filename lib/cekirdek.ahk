@@ -966,10 +966,15 @@ AlarmSesiKontrol() {
     }
 }
 
-; Python'a "şimdi oku" de: önce okunacak alanı kapatan kendi pencerelerimizi
-; bir anlığına görünmez yap (yoksa Mesaj Yöneticisi'nin resmini okur)
+; Python'a "şimdi oku" de: önce okunacak alanları (LiveChat ve PayPanel) kapatan kendi
+; pencerelerimizi bir anlığına ekran görüntüsünden çıkar (yoksa Mesaj Yöneticisi'nin resmini okur)
 UykuTetikle() {
     static sonHata := ""
+    a := UykuAyarOku()
+    bolgeler := []                                    ; ekran görüntüsü alınacak alanlar
+    if UykuPayHazir(a)                                ; PayPanel: her turda ekrandan (OCR) okunur
+        bolgeler.Push([a.px1, a.py1, a.px2, a.py2])
+    istek := ""                                       ; oku.txt: "" = LiveChat alanını da OCR ile oku
     if AYAR.UykuYontem = "sayfa" {
         ; ekranı okumadan: LiveChat sayfasındaki "My chats (N)" yazısını al, sayıyı Python'a (alarm) ilet
         n := MyChatsOku(&neden)
@@ -978,50 +983,59 @@ UykuTetikle() {
                 Log("BILGI", "Uyku modu: sayfadan okuma yine çalışıyor (My chats (" n "))")
                 sonHata := ""
             }
-            try FileDelete(UYKU_KLASORU "\oku.txt")
-            try FileAppend("sayi:" n, UYKU_KLASORU "\oku.txt", "UTF-8-RAW")
-            return
+            istek := "sayi:" n
+        } else {
+            if neden != sonHata {
+                Log("UYARI", "Uyku modu: sayfadan okunamadı (" neden ")" (UykuOcrHazir() ? " — ekran okuma (OCR) ile denendi" : ""))
+                sonHata := neden
+            }
+            if !UykuOcrHazir()                        ; OCR alanı da yoksa durumu bildir
+                istek := "yok:" neden
+            ; yoksa yedek: eski yöntem (ekran okuma) ile dene
         }
-        if neden != sonHata {
-            Log("UYARI", "Uyku modu: sayfadan okunamadı (" neden ")" (UykuOcrHazir() ? " — ekran okuma (OCR) ile denendi" : ""))
-            sonHata := neden
-        }
-        if !UykuOcrHazir() {                          ; OCR alanı da yoksa durumu bildir
-            try FileDelete(UYKU_KLASORU "\oku.txt")
-            try FileAppend("yok:" neden, UYKU_KLASORU "\oku.txt", "UTF-8-RAW")
-            return
-        }
-        ; yedek: eski yöntem (ekran okuma) ile dene
     }
-    a := UykuAyarOku()
+    if istek = ""
+        bolgeler.Push([a.x1, a.y1, a.x2, a.y2])
     gizlenen := []
-    DetectHiddenWindows(false)
-    for h in WinGetList("ahk_class AutoHotkeyGUI ahk_pid " DllCall("GetCurrentProcessId")) {
-        try {
-            WinGetPos(&wx, &wy, &ww, &wh, h)
-            if wx < a.x2 && wx + ww > a.x1 && wy < a.y2 && wy + wh > a.y1 {
-                ; pencere ekranda görünmeye devam eder, sadece ekran görüntüsüne girmez
-                ; (WDA_EXCLUDEFROMCAPTURE, Windows 10 2004+). Olmazsa eski yol: bir an saydam yap.
-                if !DllCall("SetWindowDisplayAffinity", "Ptr", h, "UInt", 0x11)
-                    WinSetTransparent(0, h)
-                gizlenen.Push(h)
+    if bolgeler.Length {
+        DetectHiddenWindows(false)
+        for h in WinGetList("ahk_class AutoHotkeyGUI ahk_pid " DllCall("GetCurrentProcessId")) {
+            try {
+                WinGetPos(&wx, &wy, &ww, &wh, h)
+                for b in bolgeler
+                    if wx < b[3] && wx + ww > b[1] && wy < b[4] && wy + wh > b[2] {
+                        ; pencere ekranda görünmeye devam eder, sadece ekran görüntüsüne girmez
+                        ; (WDA_EXCLUDEFROMCAPTURE, Windows 10 2004+). Olmazsa eski yol: bir an saydam yap.
+                        if !DllCall("SetWindowDisplayAffinity", "Ptr", h, "UInt", 0x11)
+                            WinSetTransparent(0, h)
+                        gizlenen.Push(h)
+                        break
+                    }
             }
         }
     }
     try FileDelete(UYKU_KLASORU "\cekildi.txt")
-    try FileAppend("", UYKU_KLASORU "\oku.txt")
-    ; Python görüntüyü alınca cekildi.txt yazar -> pencereler hemen geri gelir (en geç 1,5 sn)
+    try FileDelete(UYKU_KLASORU "\oku.txt")
+    try FileAppend(istek, UYKU_KLASORU "\oku.txt", "UTF-8-RAW")
+    ; Python görüntüleri alınca cekildi.txt yazar -> pencereler hemen geri gelir (en geç 2,5 sn)
     basla := A_TickCount
     if gizlenen.Length
         SetTimer(Bekle, 40)
     return
 
     Bekle() {
-        if FileExist(UYKU_KLASORU "\cekildi.txt") || A_TickCount - basla > 1500 {
+        if FileExist(UYKU_KLASORU "\cekildi.txt") || A_TickCount - basla > 2500 {
             SetTimer(Bekle, 0)
             GeriGoster(gizlenen)
         }
     }
+}
+
+; PayPanel izleniyor mu (kutu işaretli ve alan seçilmiş)
+UykuPayHazir(a := "") {
+    if !IsObject(a)
+        a := UykuAyarOku()
+    return a.pay_aktif && a.px2 > a.px1 + 5 && a.py2 > a.py1 + 5
 }
 
 GeriGoster(liste) {
@@ -1075,12 +1089,13 @@ UykuHazirBekle(basla := false) {
 
 ; ---------- uyuma_ayar.json (Python ile ortak) ----------
 UykuAyarOku() {
-    a := {x1: 0, y1: 0, x2: 400, y2: 100, aralik: 10, konumlar: Map(), secili: "", ntfy: "", ntfy_aktif: true, alarm_sesi: "bip", ses_seviye: 0}
+    a := {x1: 0, y1: 0, x2: 400, y2: 100, aralik: 10, konumlar: Map(), secili: "", ntfy: "", ntfy_aktif: true, alarm_sesi: "bip", ses_seviye: 0
+        , pay_aktif: false, px1: 0, py1: 0, px2: 0, py2: 0}
     f := UYKU_KLASORU "\uyuma_ayar.json"
     if !FileExist(f)
         return a
     s := DosyaOku(f)
-    for k in ["x1", "y1", "x2", "y2", "aralik"]
+    for k in ["x1", "y1", "x2", "y2", "aralik", "px1", "py1", "px2", "py2"]
         if RegExMatch(s, '"' k '"\s*:\s*(-?\d+)', &m)
             a.%k% := Integer(m[1])
     if RegExMatch(s, '"secili"\s*:\s*"((?:[^"\\]|\\.)*)"', &m)
@@ -1089,6 +1104,8 @@ UykuAyarOku() {
         a.ntfy := JsonCoz(m[1])
     if RegExMatch(s, '"ntfy_aktif"\s*:\s*(true|false|1|0)', &m)
         a.ntfy_aktif := (m[1] = "true" || m[1] = "1")
+    if RegExMatch(s, '"pay_aktif"\s*:\s*(true|false|1|0)', &m)
+        a.pay_aktif := (m[1] = "true" || m[1] = "1")
     if RegExMatch(s, '"alarm_sesi"\s*:\s*"([^"]*)"', &m)
         a.alarm_sesi := m[1]
     if RegExMatch(s, '"ses_seviye"\s*:\s*(\d+)', &m)
@@ -1110,7 +1127,8 @@ UykuAyarYaz(a) {
     i := 0
     for ad, k in a.konumlar
         s .= (i++ ? "," : "") '`n    "' JsonKod(ad) '": [' k[1] ', ' k[2] ', ' k[3] ', ' k[4] ']'
-    s .= (i ? "`n  " : "") '},`n  "secili": "' JsonKod(a.secili) '",`n  "ntfy": "' JsonKod(a.ntfy) '",`n  "ntfy_aktif": ' (a.ntfy_aktif ? "true" : "false") ',`n  "alarm_sesi": "' a.alarm_sesi '",`n  "ses_seviye": ' a.ses_seviye '`n}`n'
+    s .= (i ? "`n  " : "") '},`n  "secili": "' JsonKod(a.secili) '",`n  "ntfy": "' JsonKod(a.ntfy) '",`n  "ntfy_aktif": ' (a.ntfy_aktif ? "true" : "false") ',`n  "alarm_sesi": "' a.alarm_sesi '",`n  "ses_seviye": ' a.ses_seviye
+      . ',`n  "pay_aktif": ' (a.pay_aktif ? "true" : "false") ',`n  "px1": ' a.px1 ',`n  "py1": ' a.py1 ',`n  "px2": ' a.px2 ',`n  "py2": ' a.py2 '`n}`n'
     try {
         f := FileOpen(UYKU_KLASORU "\uyuma_ayar.json", "w", "UTF-8-RAW")   ; BOM'suz (Python için)
         f.Write(s)
@@ -1136,6 +1154,22 @@ UykuDurumOku() {
     return d
 }
 
+; pay_durum.json: Python'un PayPanel alanındaki son okuması
+UykuPayDurumOku() {
+    f := UYKU_KLASORU "\pay_durum.json"
+    if !FileExist(f)
+        return ""
+    try s := DosyaOku(f)
+    catch
+        return ""
+    d := {durum: "", mesaj: "", zaman: "", metin: "", talep: false, damga: FileGetTime(f, "M") FileGetSize(f)}
+    for k in ["durum", "mesaj", "zaman", "metin"]
+        if RegExMatch(s, '"' k '"\s*:\s*"((?:[^"\\]|\\.)*)"', &m)
+            d.%k% := JsonCoz(m[1])
+    d.talep := RegExMatch(s, '"var"\s*:\s*true') > 0
+    return d
+}
+
 JsonKod(s) => StrReplace(StrReplace(s, "\", "\\"), '"', '\"')
 
 JsonCoz(s) {
@@ -1147,7 +1181,7 @@ JsonCoz(s) {
 }
 
 ; ekranı karartır, fareyle sürükleyerek dikdörtgen seçtirir -> [x1, y1, x2, y2]
-EkrandanAlanSec() {
+EkrandanAlanSec(ipucu := "Okunacak alanı fareyle sürükleyerek seç   •   İptal: ESC") {
     CoordMode("Mouse", "Screen"), CoordMode("ToolTip", "Screen")
     vx := SysGet(76), vy := SysGet(77), vw := SysGet(78), vh := SysGet(79)
     ov := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale")
@@ -1158,7 +1192,7 @@ EkrandanAlanSec() {
     kutu.BackColor := "FF3030"
     MouseGetPos(&fx, &fy)
     EkranAlani(fx, fy, &el, &eu, &er, &ea)              ; yazı farenin olduğu ekranda çıksın
-    ToolTip("Okunacak alanı fareyle sürükleyerek seç   •   İptal: ESC", (el + er) // 2 - 200, eu + 30, 19)
+    ToolTip(ipucu, (el + er) // 2 - 200, eu + 30, 19)
     sonuc := "", iptal := false
     loop {
         if GetKeyState("Escape", "P") {

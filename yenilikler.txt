@@ -1,6 +1,11 @@
 ﻿; Kısayol Yöneticisi - güncelleme notları
 ; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
 
+# 25.12.2026
+- Uyku modu: «PayPanel açık» kutusu artık en üstte, ayarlar kapalıyken de görünür; «Son okuma»daki ekran görüntüsü kaldırıldı
+- Uyku modu başlarken okunacak alanlar soruluyor: önce LiveChat (OCR seçiliyse), PayPanel işaretliyse ardından PayPanel alanı seçilir; «Eskisini kullan» ile geçilebilir. «Kayıtlı konum» bölümü kaldırıldı
+- Uyku modu: PayPanel de izlenebilir. «PayPanel açık» işaretlenince ikinci bir alan seçilir; süre bitince LiveChat ile birlikte orası da okunur, «yatırım» ya da «çekim» yazısı görünürse alarm çalar (Tesseract-OCR gerekir)
+
 # 24.12.2026
 - Oy geçmişi: üyenin başka temsilcilerle yaptığı son sohbetlerdeki oylar da hemen sayılır; üye her yeni sohbette yeniden kontrol edilir (sayaç 5.5)
 - Win+X kayıp önerisi: sohbetin panoya aktarılması daha sağlam; sorun olursa konsolda ne olduğu kaydediliyor (sayaç 5.4)

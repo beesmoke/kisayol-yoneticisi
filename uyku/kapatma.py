@@ -233,7 +233,7 @@ class Alarm:
         self.baslangic = time.time()
 
         # her monitörde bir alarm kartı (3 ekranın hangisine bakarsan bak görürsün)
-        self.pencereler, self.zil, self.alt, self.sure = [], [], [], []
+        self.pencereler, self.zil, self.alt, self.sure, self.basliklar = [], [], [], [], []
         for ekran in ekranlar():
             self._kart_kur(ana, ekran)
         self.pen = self.pencereler[0]           # birincil ekrandaki (eski kodla uyum için)
@@ -263,8 +263,10 @@ class Alarm:
         zil = tk.Label(ust, text="🔔", font=("Segoe UI Emoji", 44), bg=self.KART, fg="#ffd54f")
         zil.pack()
 
-        tk.Label(ic, text="YENİ SOHBET VAR", font=("Segoe UI", 30, "bold"),
-                 bg=self.KART, fg=self.YAZI).pack(pady=(4, 0))
+        baslik = tk.Label(ic, text="YENİ SOHBET VAR", font=("Segoe UI", 30, "bold"),
+                          bg=self.KART, fg=self.YAZI)
+        baslik.pack(pady=(4, 0))
+        self.basliklar.append(baslik)
         alt = tk.Label(ic, font=("Segoe UI", 17, "bold"), bg=self.KART, fg="#ff8a80")
         alt.pack(pady=(2, 0))
         sure = tk.Label(ic, font=("Segoe UI", 10), bg=self.KART, fg=self.SOLUK)
@@ -319,6 +321,19 @@ class Alarm:
         self.sayi = sayi
         for alt in self.alt:
             alt.config(text=f"My chats ({sayi})  •  {sayi} sohbet bekliyor")
+
+    def yazi_ayarla(self, baslik, alt_yazi):
+        """Alarmın başlığını / alt yazısını değiştirir (PayPanel talebi için)."""
+        for b in self.basliklar:
+            try:
+                b.config(text=baslik)
+            except tk.TclError:
+                pass
+        for a in self.alt:
+            try:
+                a.config(text=alt_yazi)
+            except tk.TclError:
+                pass
 
     def _ses_dongusu(self):
         """Seçilen alarm sesini (uyku/alarm_*.wav) susturulana kadar döngüde çalar.
@@ -959,6 +974,10 @@ def sadece_uyuma(root, otomatik_baslat):
 # ======================================================================
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 DURUM_DOSYASI = os.path.join(KLASOR, "durum.json")
+# PayPanel: ikinci okuma alanı (px1..py2). Ekranda "yatırım" ya da "çekim" yazısı görünürse alarm çalar.
+PAY_DURUM_DOSYASI = os.path.join(KLASOR, "pay_durum.json")
+PAY_ONIZLEME_DOSYASI = os.path.join(KLASOR, "son_pay.png")
+PAY_RE = re.compile(r"yat[ıi1l|!]?[rn][ıi1l|!]?m|[çc][eé]k[ıi1l|!]m", re.I)   # OCR hatalarına toleranslı
 ONIZLEME_DOSYASI = os.path.join(KLASOR, "son.png")
 PID_DOSYASI = os.path.join(KLASOR, "calisiyor.pid")
 DUR_DOSYASI = os.path.join(KLASOR, "dur.txt")
@@ -1037,6 +1056,39 @@ def durum_yaz(**veri):
         pass
 
 
+def cekildi_yaz():
+    """AHK: ekran görüntüleri alındı, gizlenen pencereleri hemen geri aç."""
+    try:
+        with open(os.path.join(KLASOR, "cekildi.txt"), "w") as f:
+            f.write("1")
+    except Exception:
+        pass
+
+
+def pay_durum_yaz(**veri):
+    veri["zaman"] = time.strftime("%H:%M:%S")
+    try:
+        gecici = PAY_DURUM_DOSYASI + ".tmp"
+        with open(gecici, "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False)
+        os.replace(gecici, PAY_DURUM_DOSYASI)
+    except Exception:
+        pass
+
+
+def pay_alani(ayar):
+    """PayPanel izlenecekse (x1, y1, x2, y2), değilse None."""
+    if not ayar.get("pay_aktif"):
+        return None
+    try:
+        k = tuple(int(ayar.get(a, 0)) for a in ("px1", "py1", "px2", "py2"))
+    except (TypeError, ValueError):
+        return None
+    if k[2] <= k[0] + 5 or k[3] <= k[1] + 5:
+        return None
+    return k
+
+
 class ArkaPlan:
     def __init__(self, root, surekli):
         self.root = root
@@ -1044,8 +1096,17 @@ class ArkaPlan:
         self.alarm = None
         self.sonuc = None
         self.calisiyor = False
+        self.istek_geldi = False
         self.baslangic = time.time()
         self.son_bildirim = 0
+        # alarmın sebebi: LiveChat (yeni sohbet) ve/veya PayPanel (yatırım / çekim talebi)
+        self.alarm_lc = False
+        self.alarm_pay = False
+        self.son_sayi = 0
+        self.pay_iste = False          # bu turda PayPanel alanı da okunacak
+        self.pay_calisiyor = False
+        self.pay_sonuc = None
+        self.pay_devam = False         # DEVAM ET'ten sonra: talep yazısı kaybolana kadar tekrar çalmaz
         # OCR (ekran okuma) artık zorunlu değil: AHK sayıyı LiveChat sayfasından okuyup
         # oku.txt'ye "sayi:N" yazabilir. OCR paketleri yoksa sadece o yöntem çalışmaz.
         self.ImageGrab, self.pytesseract, self.ocr_hata = None, None, ""
@@ -1073,16 +1134,25 @@ class ArkaPlan:
         if self.surekli and os.path.exists(DUR_DOSYASI):
             self.cik()
             return
-        if not self.surekli and not self.calisiyor and time.time() - self.baslangic > 25:
+        if not self.surekli and not self.istek_geldi and time.time() - self.baslangic > 25:
             self.cik(sessiz=True)                  # deneme isteği hiç gelmedi
             return
         if self.sonuc is not None:                 # OCR bitti
             sonuc, self.sonuc = self.sonuc, None
             self.calisiyor = False
             self.isle(sonuc)
-            if not self.surekli:
-                self.cik(sessiz=True)
-                return
+        if self.pay_sonuc is not None:             # PayPanel OCR bitti
+            sonuc, self.pay_sonuc = self.pay_sonuc, None
+            self.pay_calisiyor = False
+            self.pay_isle(sonuc)
+        # LiveChat okuması bittikten sonra PayPanel alanını oku
+        if self.pay_iste and not self.calisiyor and not self.pay_calisiyor:
+            self.pay_iste = False
+            self.pay_yakala()
+        if (not self.surekli and self.istek_geldi and not self.calisiyor
+                and not self.pay_calisiyor and not self.pay_iste):
+            self.cik(sessiz=True)                  # tek seferlik deneme bitti
+            return
         if not self.calisiyor and os.path.exists(OKU_DOSYASI):
             try:
                 with open(OKU_DOSYASI, encoding="utf-8-sig") as f:
@@ -1090,6 +1160,12 @@ class ArkaPlan:
             except Exception:
                 istek = ""
             sil(OKU_DOSYASI)
+            self.istek_geldi = True
+            if pay_alani(ayar_yukle()):              # PayPanel de izleniyor: bu turda onu da oku
+                if self.ImageGrab is None:
+                    pay_durum_yaz(durum="hata", mesaj="PayPanel için ekran okuma (OCR) kurulu değil: " + self.ocr_hata)
+                else:
+                    self.pay_iste = True
             if istek.startswith("sayi:"):            # AHK sayfadan okudu -> ekran görüntüsü yok
                 try:
                     n = int(istek[5:])
@@ -1135,11 +1211,8 @@ class ArkaPlan:
         except Exception as hata:
             resim = None
             self.sonuc = {"durum": "hata", "mesaj": f"Ekran görüntüsü alınamadı: {hata}"}
-        try:                                     # AHK: görüntü alındı, gizlenen pencereleri hemen geri aç
-            with open(os.path.join(KLASOR, "cekildi.txt"), "w") as f:
-                f.write("1")
-        except Exception:
-            pass
+        if not self.pay_iste:                    # PayPanel de okunacaksa "çekildi" sinyalini o verir
+            cekildi_yaz()
         for p in gizlenen:
             try:
                 p.deiconify()
@@ -1194,24 +1267,33 @@ class ArkaPlan:
                   mesaj="My chats (0) — sorun yok" if sayi == 0 else f"My chats ({sayi}) — YENİ SOHBET!")
         if not self.surekli:
             return
+        self.son_sayi = sayi
         if sayi == 0:
-            if self.alarm:
+            self.alarm_lc = False
+            if self.alarm and not self.alarm_pay:
                 self.alarm.kapat()
                 self.alarm = None
-            self.son_bildirim = 0
+                self.son_bildirim = 0
+            elif self.alarm:
+                self.alarm_yazisi()            # PayPanel alarmı sürüyor
             self.devam_sayi = None         # sohbet kalmadı: bir sonraki sohbette yine çalar
             return
         # "Devam et" dendikten sonra sohbet sayısı 0'a inmeden alarm çalmaz:
         # sohbet varken yenileri (1, 2, 5 ...) gelse de sessiz kalır.
         # Bütün sohbetler bitip (My chats (0)) sonra yeni sohbet gelince yine çalar.
-        if not self.alarm and getattr(self, "devam_sayi", None) is not None:
+        if not self.alarm_lc and getattr(self, "devam_sayi", None) is not None:
             self.devam_sayi = sayi
             return
+        yeni_sebep = not self.alarm_lc
+        self.alarm_lc = True
         if self.alarm:
             self.alarm.sayi_guncelle(sayi)
+            if yeni_sebep:
+                self.son_bildirim = 0      # PayPanel alarmına yeni sohbet eklendi: telefona hemen bildir
         else:
             self.alarm = Alarm(self.root, sayi, self.alarm_susturuldu, self.alarm_devam)
             self.son_bildirim = 0          # yeni alarm: telefona hemen bildir
+        self.alarm_yazisi()
         # alarm çaldıkça telefona da bildir (30 sn'de bir tekrar)
         if time.time() - self.son_bildirim >= 30:
             ayar = ayar_yukle()
@@ -1221,16 +1303,127 @@ class ArkaPlan:
                                f"{sayi} yeni sohbet bekliyor – {time.strftime('%H:%M:%S')}")
             self.son_bildirim = time.time()
 
+    def alarm_yazisi(self):
+        """Alarmın yazısı sebebe göre: yeni sohbet / PayPanel talebi / ikisi birden."""
+        if not self.alarm:
+            return
+        if self.alarm_lc and self.alarm_pay:
+            self.alarm.yazi_ayarla("SOHBET + PAYPANEL",
+                                   f"My chats ({self.son_sayi})  •  PayPanel'de yatırım / çekim talebi var")
+        elif self.alarm_pay:
+            self.alarm.yazi_ayarla("PAYPANEL TALEBİ VAR", "Yatırım / çekim talebi bekliyor")
+        else:
+            self.alarm.yazi_ayarla("YENİ SOHBET VAR",
+                                   f"My chats ({self.son_sayi})  •  {self.son_sayi} sohbet bekliyor")
+
+    def pay_yakala(self):
+        """PayPanel alanının görüntüsünü alır (üstündeki alarm kartları bir an gizlenir)."""
+        k = pay_alani(ayar_yukle())
+        if not k or self.ImageGrab is None:
+            cekildi_yaz()
+            return
+        self.pay_calisiyor = True
+        gizlenen = []
+        if self.alarm:
+            try:
+                for pen in self.alarm.pencereler:
+                    x, y = pen.winfo_rootx(), pen.winfo_rooty()
+                    if x < k[2] and x + pen.winfo_width() > k[0] and y < k[3] and y + pen.winfo_height() > k[1]:
+                        pen.withdraw()
+                        gizlenen.append(pen)
+                self.root.update()
+            except tk.TclError:
+                pass
+        self.root.after(150 if gizlenen else 1, lambda: self._pay_yakala2(k, gizlenen))
+
+    def _pay_yakala2(self, k, gizlenen):
+        try:
+            resim = ekran_goruntusu(self.ImageGrab, k)
+        except Exception as hata:
+            resim = None
+            self.pay_sonuc = {"durum": "hata", "mesaj": f"PayPanel ekran görüntüsü alınamadı: {hata}"}
+        cekildi_yaz()
+        for p in gizlenen:
+            try:
+                p.deiconify()
+                p.lift()
+            except tk.TclError:
+                pass
+        if resim is not None:
+            threading.Thread(target=self._pay_oku, args=(resim,), daemon=True).start()
+
+    def _pay_oku(self, resim):
+        try:
+            on = resim.copy()
+            on.thumbnail((248, 118))
+            on.save(PAY_ONIZLEME_DOSYASI)
+            islem = resim.convert("L")
+            islem = islem.resize((islem.width * 2, islem.height * 2))
+            try:
+                metin = self.pytesseract.image_to_string(islem, lang=OCR_DIL)
+            except self.pytesseract.TesseractError:
+                metin = self.pytesseract.image_to_string(islem, lang="eng")
+            self.pay_sonuc = {"durum": "ok", "metin": metin.strip()}
+        except Exception as hata:
+            self.pay_sonuc = {"durum": "hata", "mesaj": f"PayPanel okuma hatası: {hata}"}
+
+    def pay_isle(self, sonuc):
+        """PayPanel: 'yatırım' ya da 'çekim' yazısı varsa alarm. DEVAM ET'ten sonra yazı kaybolana
+        kadar tekrar çalmaz; kaybolup yeniden görünürse yine çalar."""
+        if sonuc["durum"] != "ok":
+            pay_durum_yaz(**sonuc)
+            return
+        metin = sonuc["metin"]
+        bul = PAY_RE.search(metin.replace("İ", "i").replace("I", "ı").lower())
+        var = bool(bul)
+        pay_durum_yaz(durum="ok", var=var, metin=metin[:200],
+                      mesaj=("PayPanel: TALEP VAR (" + bul.group(0) + ")") if var else "PayPanel: talep yok")
+        if not self.surekli:
+            return
+        if not var:
+            self.pay_devam = False
+            if self.alarm_pay:
+                self.alarm_pay = False
+                if self.alarm and not self.alarm_lc:
+                    self.alarm.kapat()
+                    self.alarm = None
+                    self.son_bildirim = 0
+                else:
+                    self.alarm_yazisi()
+            return
+        if self.pay_devam or self.alarm_pay:
+            return
+        self.alarm_pay = True
+        if self.alarm:
+            self.alarm_yazisi()
+        else:
+            self.alarm = Alarm(self.root, self.son_sayi, self.alarm_susturuldu, self.alarm_devam)
+            self.alarm_yazisi()
+        ayar = ayar_yukle()
+        konu = str(ayar.get("ntfy", "")).strip()
+        if konu and ayar.get("ntfy_aktif", True):
+            ntfy_arka_plan(konu, "💰 PayPanel: yatırım / çekim talebi",
+                           f"PayPanel'de bekleyen talep var – {time.strftime('%H:%M:%S')}")
+
     def alarm_devam(self, sayi):
-        """DEVAM ET: alarm sustu, izleme sürüyor; sohbetler bitip (0) yeni sohbet gelince yine çalar."""
+        """DEVAM ET: alarm sustu, izleme sürüyor; sohbetler bitip (0) yeni sohbet gelince yine çalar.
+        PayPanel: talep yazısı kaybolup yeniden görününce yine çalar."""
+        lc, pay = self.alarm_lc, self.alarm_pay
         self.alarm = None
+        self.alarm_lc = self.alarm_pay = False
         self.son_bildirim = 0
+        if pay:
+            self.pay_devam = True
+        if not lc:                         # sadece PayPanel için çalmıştı: sohbet takibi etkilenmez
+            return
         self.devam_sayi = sayi
+
         durum_yaz(durum="ok", sayi=sayi, metin="",
                   mesaj=f"My chats ({sayi}) — alarm susturuldu, uyku modu devam ediyor")
 
     def alarm_susturuldu(self, sayi):
         self.alarm = None
+        self.alarm_lc = self.alarm_pay = False
         self.son_bildirim = 0
         if self.surekli:           # SUSTUR = uyku modunu da kapat (AHK susturuldu.txt'yi görür)
             try:
@@ -1295,4 +1488,4 @@ if __name__ == "__main__":
         sadece_uyuma(root, "--baslat" in sys.argv)
     else:
         Uygulama(root)
-    root.mainloop()
+    root.mainloop()
