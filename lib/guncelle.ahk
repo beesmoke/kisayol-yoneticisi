@@ -27,6 +27,17 @@ GuncellemeKaynagi() {
     return RTrim(k, "/") "/"
 }
 
+; güncellemeden sonra program yeniden başlayınca pencere açık gelsin (tepside kalmasın)
+GuncellemeSonrasiAcDosyasi() => A_Temp "\kisayol_guncelleme_ac.txt"
+
+GuncellemeSonrasiAc() {
+    f := GuncellemeSonrasiAcDosyasi()
+    if !FileExist(f)
+        return
+    try FileDelete(f)
+    SetTimer(() => YoneticiAc(), -300)
+}
+
 ; programın genel sürüm adı (ör. "v1.0"): surum_adi.txt (her güncellemede GitHub'dan gelir)
 ProgramSurumAdi() {
     s := ""
@@ -328,6 +339,7 @@ GuncellemeUygula(surum, dosyalar, ad := "") {
     try DirDelete(gecici, true)
     Log("BILGI", "Güncellendi: " surum " (" konan.Length " dosya). Eski dosyalar: " yedek)
     TrayTip("Sürüm " surum " yüklendi, program yeniden başlıyor.", "Güncelleme tamam")
+    try FileOpen(GuncellemeSonrasiAcDosyasi(), "w").Write("1")   ; yeniden açılınca pencere görünsün
     Sleep(1200)
     Reload()
 }

@@ -64,6 +64,7 @@ OnMessage(0x200, CubukIpucu)         ; WM_MOUSEMOVE   -> çubukta ipucu
 DosyaYukle(false)
 SetTimer(WinGKontrol, -3000)         ; Win+G oyun çubuğu çakışması
 GuiOlustur()
+GuncellemeSonrasiAc()                ; güncellemeden sonra yeniden başladıysa pencereyi aç
 KodEnterKur()                        ; BTK / Güvenli İnternet kod kutularında Enter = sorgula
 SetTimer(DosyaKontrol, 2000)
 SetTimer(GecmisIndirilenleriAl, 4000)        ; Geçmiş: tarayıcının kaydettiği sohbet dosyalarını gecmis\ klasörüne al
