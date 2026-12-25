@@ -57,6 +57,9 @@ GuiOlustur() {
     btnSekme3 := G.Add("Text", "x+4 yp w140 h30 Center 0x200", "Admin")
     ; "Yenilikler": sekme değil, tıklayınca güncelleme notları penceresi açılır (yenilikler.txt)
     btnYenilik := G.Add("Text", "x+4 yp w140 h30 Center 0x200", "🆕  Yenilikler")
+    ; "Güncelleme": GitHub'da yeni sürüm var mı bakar; varsa «Yükle / İptal» sorar (guncelle.ahk)
+    ; (sağ üst köşede durur; yeri pencere boyutuna göre ayarlanır)
+    btnGuncelle := G.Add("Text", "x800 y6 w170 h30 Center 0x200", "🔄  Güncelleme")
     G.SetFont("s12 bold")
     txtUygulama := G.Add("Text", "x600 y8 w400 h26 Right", "Kısayol Yöneticisi")
     G.SetFont("s11 norm")
@@ -66,6 +69,7 @@ GuiOlustur() {
     btnSekme2.OnEvent("Click", (*) => SekmeSec(2))
     btnSekme3.OnEvent("Click", (*) => SekmeSec(3))
     btnYenilik.OnEvent("Click", (*) => YeniliklerGoster())
+    btnGuncelle.OnEvent("Click", (*) => GuncellemeElle())
     onceki := KontrolSeti()
 
     ; ---- sol: ağaç ----
@@ -143,7 +147,7 @@ GuiOlustur() {
     AdminSekmesiOlustur()
     AdminKontrol := YeniKontroller(onceki)
     SB := TemaDurumCubugu(G)                 ; durum çubuğu (temaya uyan, tema.ahk)
-    for c in [btnSekme1, btnSekme2, btnSekme3, btnYenilik]
+    for c in [btnSekme1, btnSekme2, btnSekme3, btnYenilik, btnGuncelle]
         TemaAtla[c.Hwnd] := true
     TemaBaslik(txtUygulama)
     SekmeSec(1)
@@ -215,8 +219,10 @@ Yerlestir(g, mm, w, h) {
     lw := Max(440, Round(w * 0.34)), rx := lw + 20, rw := w - rx - 12
     cw := Max(110, Round((lw - 16) * 0.27)), tvW := lw - 2 * cw - 16   ; ağaç | çubuk | notlar
     cx := 10 + tvW + 8, nx := cx + cw + 8
+    gx := w - 12 - 170                       ; «Güncelleme» düğmesi en sağda
+    btnGuncelle.Move(gx, 6)
     ux := Max(594, w - 456)                  ; sekmelerin (Yenilikler dahil) üstüne binmesin
-    txtUygulama.Move(ux, 10, w - 48 - ux)
+    txtUygulama.Move(ux, 10, gx - 14 - ux)
     btnKilit.Move(w - 42, 7)
     SB.Yerlestir(w, h + u)
     txtGrup.Move(10, u + 10, tvW)
@@ -3187,6 +3193,11 @@ SekmeRenkle() {
     btnYenilik.Opt("Background" t.kutu)
     btnYenilik.SetFont("c" t.vurgu)                   ; vurgu renginde yazı: düğme olduğu belli olsun
     btnYenilik.Redraw()
+    if IsSet(btnGuncelle) {
+        btnGuncelle.Opt("Background" (GuncellemeBekliyor() ? "2E7D32" : t.kutu))   ; yeni sürüm varsa yeşil
+        btnGuncelle.SetFont("c" (GuncellemeBekliyor() ? "FFFFFF" : t.vurgu))
+        btnGuncelle.Redraw()
+    }
 }
 
 ; ---------- 🆕 Yenilikler (güncelleme notları) ----------

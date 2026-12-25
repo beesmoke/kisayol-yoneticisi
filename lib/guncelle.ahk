@@ -66,7 +66,37 @@ GuncellemeAdres(yol) {
     s := ""
     for i, p in parca
         s .= (i > 1 ? "/" : "") p
-    return GuncellemeKaynagi() s
+    return GuncellemeTaban() s
+}
+
+; Bu denetlemede kullanılan adres. GitHub "main" adresini birkaç dakika önbellekte tutar
+; (yeni yüklenen sürüm hemen görünmez); bu yüzden önce son yüklemenin kimliği (commit) sorulur
+; ve dosyalar doğrudan o yüklemeden indirilir. Sorulamazsa normal adres kullanılır.
+GuncellemeTaban(yeni := "") {
+    static taban := ""
+    if yeni != ""
+        taban := yeni
+    return taban != "" ? taban : GuncellemeKaynagi()
+}
+
+GuncellemeTazeKaynak(kaynak) {
+    if !RegExMatch(kaynak, "i)^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/$", &m)
+        return kaynak
+    try {
+        http := ComObject("WinHttp.WinHttpRequest.5.1")
+        TlsAyarla(http)
+        http.Open("GET", "https://api.github.com/repos/" m[1] "/" m[2] "/commits/" m[3], true)
+        http.SetRequestHeader("User-Agent", "KisayolYoneticisi")
+        http.SetRequestHeader("Accept", "application/vnd.github.sha")
+        http.SetRequestHeader("Cache-Control", "no-cache")
+        HttpGonder(http, "", 10000)
+        sha := Trim(http.ResponseText)
+        if http.Status = 200 && RegExMatch(sha, "^[0-9a-f]{40}$")
+            return "https://raw.githubusercontent.com/" m[1] "/" m[2] "/" sha "/"
+        Log("UYARI", "Güncelleme: son yükleme kimliği alınamadı (HTTP " http.Status "), normal adres kullanılıyor")
+    } catch as e
+        Log("UYARI", "Güncelleme: son yükleme kimliği alınamadı (" e.Message "), normal adres kullanılıyor")
+    return kaynak
 }
 
 GuncellemeIste(adres, ikili := false) {
@@ -82,6 +112,36 @@ GuncellemeIste(adres, ikili := false) {
 }
 
 ; ---------- denetle ----------
+; üstteki «🔄 Güncelleme» düğmesi: elle denetle (sonucu her zaman söyler)
+GuncellemeElle() {
+    static calisiyor := false
+    if calisiyor
+        return
+    calisiyor := true
+    GuncelleButonYazi("⏳  Denetleniyor…")
+    try GuncellemeDenetle(false)
+    calisiyor := false
+    GuncelleButonYazi()
+}
+
+; yeni sürüm bulundu ama henüz yüklenmedi mi (düğme yeşil görünür)
+GuncellemeBekliyor(deger := "") {
+    static bekliyor := false
+    if deger != ""
+        bekliyor := deger
+    return bekliyor
+}
+
+GuncelleButonYazi(yazi := "") {
+    global btnGuncelle
+    if !IsSet(btnGuncelle)
+        return
+    try {
+        btnGuncelle.Text := yazi != "" ? yazi : GuncellemeBekliyor() ? "⬆  Güncelleme var!" : "🔄  Güncelleme"
+        SekmeRenkle()
+    }
+}
+
 GuncellemeDenetle(sessiz := true, *) {
     static sorulan := ""                               ; bu oturumda "Sonra" denen sürüm tekrar sorulmaz
     kaynak := GuncellemeKaynagi()
@@ -90,6 +150,7 @@ GuncellemeDenetle(sessiz := true, *) {
             Bildir("Güncelleme ayarlı değil", "Güncellemelerin indirileceği GitHub adresi henüz ayarlanmamış.", "uyari", "Güncelleme")
         return
     }
+    kaynak := GuncellemeTaban(GuncellemeTazeKaynak(kaynak))    ; önbelleğe takılmadan en son yüklenen
     try {
         metin := GuncellemeIste(kaynak "guncelleme.txt")
     } catch as e {
@@ -114,10 +175,12 @@ GuncellemeDenetle(sessiz := true, *) {
     }
     yerel := YerelSurum()
     if !SurumYeniMi(surum, yerel) {
+        GuncellemeBekliyor(false), GuncelleButonYazi()
         if !sessiz
             Bildir("Program güncel", "Kullandığın sürüm: " yerel, "tamam", "Güncelleme")
         return
     }
+    GuncellemeBekliyor(true), GuncelleButonYazi()     ; düğmede «Güncelleme var!» yazsın
     if sessiz && sorulan = surum
         return
     sorulan := surum
@@ -162,9 +225,9 @@ GuncellemeSor(surum, yerel, notlar) {
     g.SetFont("s9 norm")
     TemaSoluk(g.Add("Text", "w520 y+14", "Kısayolların, ayarların ve notların değişmez. Eski dosyalar yedek klasörüne alınır, program kendini yeniden başlatır."))
     g.SetFont("s10 bold")
-    bt := g.Add("Button", "x" (20 + 520 - 286) " y+16 w160 h34 Default", "Şimdi güncelle")
+    bt := g.Add("Button", "x" (20 + 520 - 286) " y+16 w160 h34 Default", "⬇  Yükle")
     g.SetFont("s10 norm")
-    sn := g.Add("Button", "x+8 w118 h34", "Sonra")
+    sn := g.Add("Button", "x+8 w118 h34", "İptal")
     evet(*) {
         sonuc.v := true
         g.Destroy()
