@@ -3663,7 +3663,7 @@ UykuYardim() {
     ocr := AYAR.UykuYontem = "ocr"
     ortak1 := ["Ne işe yarar?", "Gece vardiyasında sohbet gelmezken uyuyakalırsan, yeni sohbet geldiği anda seni uyandırır."]
     alarm := ["2.  Alarm çalar", "Parantezdeki sayı 0'dan büyük olunca, yani «My chats (1)» gibi, ekranda kırmızı «YENİ SOHBET!» penceresi açılır ve seçtiğin alarm sesi çalar. «Telefona bildirim gönder» açıksa telefonuna da 30 saniyede bir bildirim gider."]
-    payBolum := ["PayPanel (isteğe bağlı)", "«PayPanel açık» işaretliyse, süre her bittiğinde LiveChat ile birlikte PayPanel'de seçtiğin alan da ekrandan okunur (OCR). Orada «yatırım» ya da «çekim» yazısı görünürse alarm çalar. DEVAM ET'e basınca, o yazı kaybolup yeniden görünene kadar PayPanel için tekrar çalmaz. PayPanel'i okumak için Tesseract-OCR kurulu olmalı (okuma yöntemi «Sayfadan oku» olsa bile)."]
+    payBolum := ["PayPanel (isteğe bağlı)", "«PayPanel açık» işaretliyse, süre her bittiğinde LiveChat ile birlikte PayPanel'de seçtiğin alan da ekrandan okunur (OCR). Orada yeni bir «yatırım» ya da «çekim» talebi görünürse alarm çalar. Program her talebi (üye adı + açılış saati) hatırlar: sekme değiştirip dönünce aynı talepler için tekrar çalmaz, sadece yeni talep gelince çalar. Aynı üye sonra yeniden gelirse açılış saati farklı olduğu için yine çalar. PayPanel'i okumak için Tesseract-OCR kurulu olmalı (okuma yöntemi «Sayfadan oku» olsa bile)."]
     sustur := ["3.  Susturursun", "DEVAM ET (Enter): alarm susar, uyku modu açık kalır. Sohbetin varken yeni sohbetler gelse de çalmaz; bütün sohbetler bitip (My chats (0)) yeni sohbet gelince yine çalar.`nDURDUR (Esc): alarm susar ve uyku modu kapanır; tekrar izletmek için «▶ Uyku modunu başlat»a bas."]
     if !ocr {
         bolumler := [ortak1

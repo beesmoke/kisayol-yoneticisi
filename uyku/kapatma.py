@@ -1076,6 +1076,52 @@ def pay_durum_yaz(**veri):
         pass
 
 
+PAY_SAAT_RE = re.compile(r"\b[O0o]\s*[.,:]?\s*(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s+(\d{1,2})\s*[:.]\s*(\d{2})")
+
+
+def pay_normal(s):
+    """OCR karşılaştırması için sade yazı: küçük harf, Türkçe harfler sadeleşir, benzer
+    karakterler (l/1/I/|, O/0) birleşir, boşluk ve işaretler atılır."""
+    s = s.replace("İ", "i").replace("I", "ı").lower()
+    s = s.translate(str.maketrans("ıiİl|!çğöşüo", "111111cgosu0"))
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+def pay_talepleri(metin):
+    """OCR yazısından talep kartlarını çıkarır: [{baslik, saat, tur}]
+    Kart = 'Yatırım | ...' / 'Çekim | ...' satırı + altındaki 'O. 25/12 12:37' (açılış saati)."""
+    talepler, son = [], None
+    for satir in metin.splitlines():
+        satir = satir.strip()
+        if not satir:
+            continue
+        kucuk = satir.replace("İ", "i").replace("I", "ı").lower()
+        m = PAY_RE.search(kucuk)
+        if m and m.start() < 6:                       # satır yatırım / çekim ile başlıyor: yeni kart
+            tur = "çekim" if kucuk[m.start()] in "çc" else "yatırım"
+            son = {"baslik": pay_normal(satir), "saat": "", "tur": tur}
+            talepler.append(son)
+            continue
+        if son is not None and not son["saat"]:
+            ms = PAY_SAAT_RE.search(satir)
+            if ms:
+                son["saat"] = "%02d/%02d %02d:%s" % (int(ms[1]), int(ms[2]), int(ms[3]), ms[4])
+    if not talepler and PAY_RE.search(metin.replace("İ", "i").replace("I", "ı").lower()):
+        talepler.append({"baslik": pay_normal(metin)[:40], "saat": "", "tur": "talep"})   # düzen tanınmadı
+    return talepler
+
+
+def pay_hafizada(hafiza, t):
+    """t talebi hafızada var mı? (başlık %85 benzer ve açılış saati aynı ya da biri okunamamış)"""
+    import difflib
+    for h in hafiza:
+        if h["saat"] and t["saat"] and h["saat"] != t["saat"]:
+            continue
+        if h["baslik"] == t["baslik"] or difflib.SequenceMatcher(None, h["baslik"], t["baslik"]).ratio() >= 0.85:
+            return h
+    return None
+
+
 def pay_alani(ayar):
     """PayPanel izlenecekse (x1, y1, x2, y2), değilse None."""
     if not ayar.get("pay_aktif"):
@@ -1106,7 +1152,8 @@ class ArkaPlan:
         self.pay_iste = False          # bu turda PayPanel alanı da okunacak
         self.pay_calisiyor = False
         self.pay_sonuc = None
-        self.pay_devam = False         # DEVAM ET'ten sonra: talep yazısı kaybolana kadar tekrar çalmaz
+        self.pay_devam = False
+        self.pay_hafiza = []           # görülmüş PayPanel talepleri (sadece bu oturumda, bilgisayarda)
         # OCR (ekran okuma) artık zorunlu değil: AHK sayıyı LiveChat sayfasından okuyup
         # oku.txt'ye "sayi:N" yazabilir. OCR paketleri yoksa sadece o yöntem çalışmaz.
         self.ImageGrab, self.pytesseract, self.ocr_hata = None, None, ""
@@ -1368,20 +1415,38 @@ class ArkaPlan:
             self.pay_sonuc = {"durum": "hata", "mesaj": f"PayPanel okuma hatası: {hata}"}
 
     def pay_isle(self, sonuc):
-        """PayPanel: 'yatırım' ya da 'çekim' yazısı varsa alarm. DEVAM ET'ten sonra yazı kaybolana
-        kadar tekrar çalmaz; kaybolup yeniden görünürse yine çalar."""
+        """PayPanel: her talep kartı (ör. "Yatırım | Holigan | Ramo1753" + "O. 25/12 12:37")
+        hafızaya alınır ve SADECE yeni bir talep görünce alarm çalar. Sekme değiştirip dönünce
+        aynı talepler için tekrar çalmaz. Aynı üye yeniden gelirse açılış saati (O.) farklı
+        olduğu için yeni talep sayılır. Görünmeyen talepler bir süre sonra hafızadan silinir."""
         if sonuc["durum"] != "ok":
             pay_durum_yaz(**sonuc)
             return
         metin = sonuc["metin"]
-        bul = PAY_RE.search(metin.replace("İ", "i").replace("I", "ı").lower())
-        var = bool(bul)
-        pay_durum_yaz(durum="ok", var=var, metin=metin[:200],
-                      mesaj=("PayPanel: TALEP VAR (" + bul.group(0) + ")") if var else "PayPanel: talep yok")
+        talepler = pay_talepleri(metin)
+        simdi = time.time()
+        # hafıza temizliği: saatli talep 6 saat, saatsiz (okunamamış) talep 30 dk görünmezse silinir
+        self.pay_hafiza = [h for h in self.pay_hafiza
+                           if simdi - h["son"] < (6 * 3600 if h["saat"] else 1800)]
+        yeniler = []
+        for t in talepler:
+            h = pay_hafizada(self.pay_hafiza, t)
+            if h:
+                h["son"] = simdi
+                if t["saat"] and not h["saat"]:
+                    h["saat"] = t["saat"]
+            else:
+                self.pay_hafiza.append({"baslik": t["baslik"], "saat": t["saat"], "son": simdi})
+                yeniler.append(t)
+        if talepler:
+            mesaj = f"PayPanel: {len(talepler)} talep" + (f" — {len(yeniler)} YENİ" if yeniler else " (bilinen)")
+        else:
+            mesaj = "PayPanel: talep yok"
+        pay_durum_yaz(durum="ok", var=bool(yeniler) or (bool(talepler) and self.alarm_pay),
+                      metin=metin[:200], mesaj=mesaj)
         if not self.surekli:
             return
-        if not var:
-            self.pay_devam = False
+        if not talepler:
             if self.alarm_pay:
                 self.alarm_pay = False
                 if self.alarm and not self.alarm_lc:
@@ -1391,8 +1456,8 @@ class ArkaPlan:
                 else:
                     self.alarm_yazisi()
             return
-        if self.pay_devam or self.alarm_pay:
-            return
+        if not yeniler:
+            return                                  # hepsi daha önce görülmüş: sessiz
         self.alarm_pay = True
         if self.alarm:
             self.alarm_yazisi()
@@ -1402,8 +1467,9 @@ class ArkaPlan:
         ayar = ayar_yukle()
         konu = str(ayar.get("ntfy", "")).strip()
         if konu and ayar.get("ntfy_aktif", True):
-            ntfy_arka_plan(konu, "💰 PayPanel: yatırım / çekim talebi",
-                           f"PayPanel'de bekleyen talep var – {time.strftime('%H:%M:%S')}")
+            ozet = ", ".join(t["tur"] for t in yeniler[:3])
+            ntfy_arka_plan(konu, "💰 PayPanel: yeni talep",
+                           f"{len(yeniler)} yeni talep ({ozet}) – {time.strftime('%H:%M:%S')}")
 
     def alarm_devam(self, sayi):
         """DEVAM ET: alarm sustu, izleme sürüyor; sohbetler bitip (0) yeni sohbet gelince yine çalar.
