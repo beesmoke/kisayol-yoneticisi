@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      5.5
+// @version      5.7
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '5.5';
+  const SURUM = '5.7';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -72,6 +72,7 @@
     .ks-oy{display:inline-flex;align-items:center;gap:6px;margin-left:6px;padding:0 8px;height:18px;line-height:18px;border-radius:9px;
       font:700 12px/18px Inter,Segoe UI,Arial,sans-serif;font-variant-numeric:tabular-nums;vertical-align:middle;white-space:nowrap;user-select:none;
       color:#c7ccd6;background:#2a2f3a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+    .ks-oy .ks-top{color:#8fb8ff}.ks-oy.ks-oy-bekle .ks-top,.ks-oy .ks-top.ks-bekle{opacity:.55}
     .ks-oy .ks-iyi{color:#34c759}.ks-oy .ks-kotu{color:#ff3b30}.ks-oy.ks-oy-bekle .ks-iyi,.ks-oy.ks-oy-bekle .ks-kotu{opacity:.55}
     .ks-oy span{display:inline-flex;align-items:center;gap:3px}
     .ks-oy svg{width:12px;height:12px;fill:currentColor;flex:none}
@@ -398,13 +399,13 @@
   //   /archives?query=KULLANICIADI&rate=rated_good   ve   …&rate=rated_bad
   // açılıp "N chats" sayıları alınır, sayacın yanında  👍 N  👎 N  gösterilir. Ekranın değişmez.
   // Sonuç 3 saat hatırlanır (localStorage); sohbet bitince o üyenin sonucu yenilenir.
-  const OY_ANAHTAR = 'ksOy_v2', OY_SURE = 3 * 3600 * 1000, OY_HATA_SURE = 10 * 60 * 1000;
+  const OY_ANAHTAR = 'ksOy_v3', OY_SURE = 3 * 3600 * 1000, OY_HATA_SURE = 10 * 60 * 1000;
   let oylar = {};
   try { oylar = JSON.parse(localStorage.getItem(OY_ANAHTAR) || '{}'); } catch (e) { oylar = {}; }
   for (const k in oylar) if (oylar[k].yukleniyor || Date.now() - (oylar[k].zaman || 0) > OY_SURE) delete oylar[k];
   const oyKaydet = () => {
     const kalici = {};
-    for (const k in oylar) if (!oylar[k].yukleniyor) kalici[k] = oylar[k];
+    for (const k in oylar) if (!oylar[k].yukleniyor) { kalici[k] = Object.assign({}, oylar[k]); delete kalici[k].topBekle; }
     try { localStorage.setItem(OY_ANAHTAR, JSON.stringify(kalici)); } catch (e) {}
   };
   const kullaniciAdlari = {};               // satır anahtarı -> kullanıcı adı
@@ -491,7 +492,7 @@
     f.inert = true;                         // gizli sayfa klavye odağını ALAMAZ (yazdıkların / kısayollar ona gitmesin)
     f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;opacity:0;pointer-events:none;border:0';
     f.addEventListener('load', () => { cerceveSustur(f); setTimeout(() => cerceveSustur(f), 1500); });
-    f.src = location.origin + '/archives?rate=' + oran;
+    f.src = location.origin + '/archives' + (oran ? '?rate=' + oran : '');     // oran '' = bütün sohbetler (toplam)
     document.body.appendChild(f);
     arsivCerceveleri[oran] = f;
     return f;
@@ -525,13 +526,13 @@
           return;
         }
         if (kutu.value.trim().toLowerCase() !== ad.toLowerCase()) { yazildi = 0; return; }   // kutu sıfırlandı: yeniden yaz
-        if (Date.now() - yazildi < 1200) return;                               // sonuçlar yenilensin
+        if (Date.now() - yazildi < 800) return;                                // sonuçlar yenilensin
         let adresUyuyor = false;
         try { adresUyuyor = decodeURIComponent(w.location.search.replace(/\+/g, ' ')).toLowerCase().includes(ad.toLowerCase()); } catch (e) {}
         const deger = arsivSayisiOku(d);
         if (deger === null || deger > 400) { son = null; ayni = 0; if (Date.now() - yazildi > 15000) bitir(-1); return; }
         if (deger === son) ayni++; else { son = deger; ayni = 0; }
-        if (ayni >= (adresUyuyor ? 3 : 6)) bitir(deger);                      // adres de aramayı gösteriyorsa daha çabuk
+        if (ayni >= (adresUyuyor ? 2 : 4)) bitir(deger);                      // adres de aramayı gösteriyorsa daha çabuk
       }, 300);
     });
   }
@@ -545,7 +546,7 @@
       f.tabIndex = -1;
       f.inert = true;
       f.style.cssText = 'position:fixed;left:-12000px;top:0;width:1280px;height:900px;opacity:0;pointer-events:none;border:0';
-      f.src = location.origin + '/archives?query=' + encodeURIComponent(ad) + '&rate=' + oran;
+      f.src = location.origin + '/archives?query=' + encodeURIComponent(ad) + (oran ? '&rate=' + oran : '');
       const bas = Date.now();
       let bitti = false, son = null, ayni = 0, aramaZamani = 0, sonOkunan = null;
       const bitir = v => {
@@ -581,16 +582,35 @@
     oyCalisiyor = true;
     const ad = oyKuyruk.shift();
     try {
+      // 👍 beğeni, 👎 kötü oy ve 💬 toplam sohbet: üçü AYNI ANDA aranır; oylar hazır olunca hemen
+      // gösterilir, toplam sayı gelince ayrıca eklenir (birbirini beklemez)
+      const topSoz = (async () => {
+        let top = await oySayisiHizli(ad, '');
+        if (top === null || top < 0) {
+          const t2 = await oySayisiAl(ad, '');
+          if (t2 !== null && (top === null || t2 >= 0)) top = t2;
+        }
+        return top;
+      })();
       let [iyi, kotu] = await Promise.all([oySayisiHizli(ad, 'rated_good'), oySayisiHizli(ad, 'rated_bad')]);
       if (iyi === null || kotu === null || iyi < 0 || kotu < 0) {             // hızlı yol olmadıysa sayfayı adresle yükle
         olay('oy', ad, 'hızlı yol sonuç vermedi, sayfa yeniden yükleniyor');
         [iyi, kotu] = await Promise.all([oySayisiAl(ad, 'rated_good'), oySayisiAl(ad, 'rated_bad')]);
       }
+      const eskiTop = oylar[ad] ? oylar[ad].top : undefined;
       if (iyi === null || kotu === null) oylar[ad] = { hata: true, zaman: Date.now() };
       else {
         // -1 = sayı yazısı hiç bulunamadı: büyük ihtimalle hiç sohbeti yok (0), ama kesin değil -> kısa süre hatırlanır
-        const tahmini = iyi < 0 || kotu < 0;
-        oylar[ad] = { iyi: Math.max(0, iyi), kotu: Math.max(0, kotu), zaman: Date.now(), tahmini };
+        oylar[ad] = { iyi: Math.max(0, iyi), kotu: Math.max(0, kotu), top: eskiTop, topBekle: true,
+                      zaman: Date.now(), tahmini: iyi < 0 || kotu < 0 };
+        oyKaydet();
+      }
+      const top = await topSoz;
+      const o = oylar[ad];
+      if (o && !o.hata) {
+        delete o.topBekle;
+        if (top !== null) o.top = Math.max(0, top, o.iyi + o.kotu);
+        if (top === null || top < 0) o.tahmini = true;
       }
     } catch (e) {
       oylar[ad] = { hata: true, zaman: Date.now() };
@@ -609,7 +629,8 @@
     if (k && k.yukleniyor) return;
     const yas = k ? Date.now() - (k.zaman || 0) : Infinity;
     if (k && yas < (yeniSohbet && !k.hata ? 60 * 1000 : (k.hata || k.tahmini ? OY_HATA_SURE : OY_SURE))) return;
-    oylar[ad] = { yukleniyor: true, zaman: Date.now(), iyi: k && !k.hata ? k.iyi : undefined, kotu: k && !k.hata ? k.kotu : undefined };
+    oylar[ad] = { yukleniyor: true, zaman: Date.now(), iyi: k && !k.hata ? k.iyi : undefined, kotu: k && !k.hata ? k.kotu : undefined,
+                  top: k && !k.hata ? k.top : undefined };
     if (!oyKuyruk.includes(ad)) oyKuyruk.push(ad);
     oyIsle();
   }
@@ -635,12 +656,16 @@
     const YUKARI = '<svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
     const ASAGI = '<svg viewBox="0 0 24 24"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>';
     const goster = v => (o.yukleniyor && v === undefined) ? '…' : v;     // yenilenirken eski sayı soluk kalır
+    const topYukleniyor = o.yukleniyor || o.topBekle;
+    const SOHBET = '<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
     const html = '<span class="ks-iyi">' + YUKARI + goster(o.iyi) + '</span>'
-      + '<span class="ks-kotu">' + ASAGI + goster(o.kotu) + '</span>';
+      + '<span class="ks-kotu">' + ASAGI + goster(o.kotu) + '</span>'
+      + (o.top !== undefined || topYukleniyor ? '<span class="ks-top' + (topYukleniyor ? ' ks-bekle' : '') + '">' + SOHBET + (topYukleniyor && o.top === undefined ? '…' : o.top) + '</span>' : '');
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
     el.classList.toggle('ks-oy-bekle', !!o.yukleniyor);
     el.title = o.yukleniyor ? ad + ': arşivden oylar okunuyor…'
-      : ad + ' — arşivde ' + o.iyi + ' beğeni (rated good), ' + o.kotu + ' kötü oy (rated bad)';
+      : ad + ' — arşivde ' + o.iyi + ' beğeni (rated good), ' + o.kotu + ' kötü oy (rated bad)'
+        + (o.top !== undefined ? ', toplam ' + o.top + ' sohbet' : '');
   }
 
   // ==================== GEÇMİŞ (otomatik sohbet kaydı) ====================
@@ -915,7 +940,7 @@
   }
   window.addEventListener('focusin', odakGeriAl, true);
   // arşiv sayfalarını önceden hazırla (üye gelince beklenmesin)
-  setTimeout(() => { try { arsivCercevesi('rated_good'); arsivCercevesi('rated_bad'); } catch (e) {} }, 4000);
+  setTimeout(() => { try { arsivCercevesi('rated_good'); arsivCercevesi('rated_bad'); arsivCercevesi(''); } catch (e) {} }, 4000);
   const zamanlayici = setInterval(() => {
     if (window.__ksSayacSahip !== BENIM) { clearInterval(zamanlayici); return; }
     guncelle();

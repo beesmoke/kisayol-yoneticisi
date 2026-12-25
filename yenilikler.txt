@@ -2,6 +2,7 @@
 ; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
 
 # 25.12.2026
+- v1.5: oy geçmişinin yanında üyenin toplam sohbet sayısı da görünür (mavi 💬); oylar daha hızlı gelir, toplam sayı gelince ayrıca eklenir (sayaç 5.7 — LiveChat'i yenileyip sayacı yeniden başlat)
 - v1.4: PayPanel talepleri hatırlanıyor: sekme değiştirip dönünce aynı talep için alarm tekrar çalmaz, sadece yeni talep gelince çalar
 - v1.3: güvenlik: ⏱ sayaç artık sadece LiveChat'in «Engage» sayfasında başlatılır; sohbet ekranındayken kod yanlışlıkla üyeye gönderilemez (uyarıda resimli anlatım var)
 - v1.2: güncelleştirme bölümü yenilendi: «Güncelleştirmeleri denetle» düğmesi, sonuç düğmenin üstünde görünür; yeni yükleme penceresi ve ilerleme çubuğu
