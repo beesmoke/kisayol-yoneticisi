@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      6.8
+// @version      7.0
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '6.8';
+  const SURUM = '7.0';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -138,8 +138,18 @@
     .ks-kart-kut b svg{width:14px;height:14px;fill:currentColor}.ks-kart-kut em{font-style:normal}
     .ks-kart-kut s{display:block;text-decoration:none;font-size:9.5px;color:#8a909c;text-transform:uppercase;letter-spacing:.3px;margin-top:1px}
     .ks-kart-kut .ks-bekle{opacity:.5}
-    .ks-kart-msj{font-size:12.5px;color:#9aa1ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .ks-kart-msj.ks-uye-msj{color:#e6e8ec;font-weight:600}   /* üyenin mesajı: beyaz (LiveChat'teki gibi), senin mesajın: ↰ ve gri */
+    /* son mesaj: kimin yazdığı etiketiyle, ince renkli kenarlı bir önizleme kutusu
+       üye: mavi kenar + mavi "ÜYE" etiketi, beyaz yazı | sen: gri kenar + "SEN" etiketi, soluk yazı */
+    .ks-kart-msj{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 9px 5px 8px;border-radius:7px;
+      background:#232833;box-shadow:inset 3px 0 0 #5b6270}
+    .ks-kart-msj.ks-bos{display:none}
+    .ks-kart-msj.ks-uye-msj{background:linear-gradient(90deg,rgba(59,130,246,.16),rgba(59,130,246,.05));box-shadow:inset 3px 0 0 #3b82f6}
+    .ks-msj-kim{flex:none;display:inline-flex;align-items:center;gap:4px;height:17px;padding:0 6px;border-radius:5px;
+      font:800 9.5px/17px Inter,Segoe UI,Arial,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:#c7ccd6;background:#3a404c}
+    .ks-msj-kim svg{width:10px;height:10px;fill:currentColor}.ks-msj-kim i{font-style:normal}
+    .ks-uye-msj .ks-msj-kim{color:#fff;background:#3b82f6}
+    .ks-msj-yazi{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;line-height:17px;color:#9aa1ad}
+    .ks-uye-msj .ks-msj-yazi{color:#eef1f5;font-weight:500}
     /* satır büyütülemiyorsa (LiveChat satır yüksekliğini sabit tutuyorsa) dar kart: kutucuklar küçük, tek satırda */
     .ks-kart.ks-dar{padding:5px 10px;border-top-width:3px}
     .ks-kart.ks-dar .ks-kart-av{width:26px;height:26px;font-size:12px}
@@ -484,6 +494,8 @@
   const IK_ASAGI = '<svg viewBox="0 0 24 24"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>';
   const IK_SOHBET = '<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
   const kartliSatirlar = new Set();
+  const IK_CEVAP = '<svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>';
+  const IK_KISI = '<svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
 
   // satırdaki son mesaj (ad, zaman ve bizim rozetlerimiz hariç en uzun yazı) ve onu KİMİN yazdığı.
   // LiveChat son mesajı temsilci (sen) yazdıysa yazının soluna küçük bir "cevap" oku (↰ simgesi) koyar;
@@ -515,7 +527,7 @@
     // mesaj emoji / simge içeren bir kutudaysa yaprak yazı olarak bulunamaz: satırın görünen yazısına da bakılır,
     // hangisi daha uzunsa o son mesajdır
     const satirlarYazi = (satir.innerText || '').split('\n').map(x => x.replace(/^[↰↩︎\s]+/, '').trim()).filter(x =>
-      x && x !== ad && !ZAMAN_RE.test(x) && !/^\d+$/.test(x) && !/^\d+:\d{2}( ⚠)?$/.test(x) && !/^\d+ dk$/i.test(x));
+      x && x !== ad && !x.startsWith(ad) && !ZAMAN_RE.test(x) && !/^\d+$/.test(x) && !/^\d+:\d{2}( ⚠)?$/.test(x) && !/^\d+ dk$/i.test(x));
     let en2 = '';
     for (const x of satirlarYazi) if (x.length > en2.length) en2 = x;
     if (en2.length > en.length) {
@@ -588,7 +600,7 @@
           + '<div class="ks-kart-kut"><div><b style="color:#34c759">' + IK_YUKARI + '<em data-t=""></em></b><s data-t="Beğeni"></s></div>'
           + '<div><b style="color:#ff3b30">' + IK_ASAGI + '<em data-t=""></em></b><s data-t="Kötü oy"></s></div>'
           + '<div><b style="color:#8fb8ff">' + IK_SOHBET + '<em data-t=""></em></b><s data-t="Sohbet"></s></div></div>'
-          + '<div class="ks-kart-msj"></div>';
+          + '<div class="ks-kart-msj ks-bos"><span class="ks-msj-kim"><i></i></span><span class="ks-msj-yazi"></span></div>';
         satir.appendChild(el);
       }
       el.classList.toggle('ks-dar', satir.getBoundingClientRect().height < 112);
@@ -629,8 +641,15 @@
         e.parentElement.classList.toggle('ks-bekle', i < 2 ? bekle : topBekle);
       });
       const sm = satirMesaji(satir, k.ad);
-      set('.ks-kart-msj', sm.metin ? (sm.ben ? '↰ ' : '') + sm.metin : '');
-      el.querySelector('.ks-kart-msj').classList.toggle('ks-uye-msj', !sm.ben);
+      const msj = el.querySelector('.ks-kart-msj');
+      msj.classList.toggle('ks-bos', !sm.metin);
+      msj.classList.toggle('ks-uye-msj', !sm.ben);
+      set('.ks-msj-yazi', sm.metin || '');
+      const kim = msj.querySelector('.ks-msj-kim');
+      if (kim.dataset.k !== (sm.ben ? 'sen' : 'uye')) {
+        kim.dataset.k = sm.ben ? 'sen' : 'uye';
+        kim.innerHTML = (sm.ben ? IK_CEVAP : IK_KISI) + '<i data-t="' + (sm.ben ? 'Sen' : 'Üye') + '"></i>';
+      }
       el.classList.toggle('ks-acik', k.anahtar === acik);
       el.classList.toggle('ks-dolu-k', k.sinif === 'ks-dolu');
       // kartın içi sığmıyorsa (yazı tipi / ekran ölçeği büyükse son mesaj satırı kesiliyordu) satırı o kadar büyüt
