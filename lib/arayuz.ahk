@@ -1341,7 +1341,7 @@ AdminSekmesiOlustur() {
 
     ; -- okuma ve alarm (hepsi tek bölümde) --
     AltBaslik("Okuma ve alarm", y)
-    y += 32
+    y += 28
     Etiket("Nasıl okusun:", y)
     AyarK["U_Yontem"] := G.Add("DropDownList", "x" KX " y" y " w" KW, ["Sayfadan oku (ekran okumadan)", "Ekran okuma (OCR)"])
     AyarK["U_Yontem"].OnEvent("Change", UykuYontemSec)
@@ -1372,12 +1372,12 @@ AdminSekmesiOlustur() {
         adlar.Push(sv[1])
     AyarK["U_Seviye"] := G.Add("DropDownList", "x" KX " y" y " w" KW, adlar)
     AyarK["U_Seviye"].OnEvent("Change", (*) => UykuAyarKaydet())
-    y += SATIR + 4
+    y += SATIR
 
     ; -- okunacak alan: SADECE "Ekran okuma (OCR)" seçiliyken görünür --
     ocrBas := y, ocrOnce := KontrolSeti()
     AltBaslik("Okunacak alan", y, "ekran okuma (OCR) için")
-    y += 32
+    y += 28
     etiketler := ["Sol", "Üst", "Sağ", "Alt"], xs := [LX, 120, 208, 296]
     for i, k in ["x1", "y1", "x2", "y2"] {
         G.Add("Text", "x" xs[i] " y" y + 4 " w28", etiketler[i])
@@ -1386,7 +1386,7 @@ AdminSekmesiOlustur() {
     }
     b := G.Add("Button", "x" BX " y" y - 1 " w" BW " h28", "Ekrandan seç")
     b.OnEvent("Click", (*) => UykuAlanSec())
-    y += SATIR + 4
+    y += SATIR
     global UykuOcrHwnd := Map(), UykuOcrBoy := y - ocrBas
     for c in YeniKontroller(ocrOnce)
         UykuOcrHwnd[c.Hwnd] := true
@@ -1395,7 +1395,7 @@ AdminSekmesiOlustur() {
     ; -- PayPanel alanı: SADECE yukarıdaki «PayPanel açık» kutusu işaretliyken görünür --
     payBas := y, payOnce := KontrolSeti()
     AltBaslik("PayPanel alanı", y, "yatırım / çekim talebi")
-    y += 32
+    y += 28
     etiketler := ["Sol", "Üst", "Sağ", "Alt"], xs := [LX, 120, 208, 296]
     for i, k in ["px1", "py1", "px2", "py2"] {
         G.Add("Text", "x" xs[i] " y" y + 4 " w28", etiketler[i])
@@ -1404,11 +1404,7 @@ AdminSekmesiOlustur() {
     }
     b := G.Add("Button", "x" BX " y" y - 1 " w" BW " h28", "Ekrandan seç")
     b.OnEvent("Click", (*) => UykuPayAlanSec())
-    y += 32
-    G.SetFont("s9 norm")
-    TemaSoluk(G.Add("Text", "x" LX " y" y " w488 cGray", "PayPanel'de taleplerin göründüğü yeri seç. Süre bitince LiveChat ile birlikte burası da okunur; «yatırım» ya da «çekim» yazısı görünürse alarm çalar."))
-    G.SetFont("s10 norm")
-    y += 40
+    y += SATIR
     global UykuPayHwnd := Map(), UykuPayBoy := y - payBas
     for c in YeniKontroller(payOnce)
         UykuPayHwnd[c.Hwnd] := true
@@ -1416,7 +1412,7 @@ AdminSekmesiOlustur() {
 
     ; -- telefona bildir (ntfy) --
     AltBaslik("Telefona bildir", y, "ntfy uygulaması")
-    y += 32
+    y += 28
     AyarK["U_NtfyAktif"] := G.Add("CheckBox", "x" LX " y" y + 3 " w340", "Alarm çalınca telefona da bildirim gönder")
     AyarK["U_NtfyAktif"].OnEvent("Click", (*) => (UykuAyarKaydet(), UykuOcrDuzenle()
         , DllCall("RedrawWindow", "Ptr", G.Hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x485)
@@ -1443,17 +1439,17 @@ AdminSekmesiOlustur() {
 
     ; -- 🖼 son okuma --
     AltBaslik("Son okuma", y)
-    y += 34
+    y += 28
     G.SetFont("s10 bold")
-    AyarK["U_Sonuc"] := G.Add("Text", "x" LX " y" y " w488 h22", "Henüz okuma yapılmadı")
+    AyarK["U_Sonuc"] := G.Add("Text", "x" LX " y" y " w378 h22", "Henüz okuma yapılmadı")
     G.SetFont("s9 norm cGray")
-    AyarK["U_Zaman"] := G.Add("Text", "x" LX " y" y + 24 " w488", "")
-    G.SetFont("s9 norm cDefault")
-    AyarK["U_Metin"] := G.Add("Text", "x" LX " y" y + 44 " w488 h20", "")
+    AyarK["U_Zaman"] := G.Add("Text", "x" LX + 380 " y" y + 2 " w108 Right", "")     ; saat: aynı satırın sağında
     G.SetFont("s10 bold")
-    AyarK["U_PaySonuc"] := G.Add("Text", "x" LX " y" y + 68 " w488 h22", "")      ; PayPanel'in son okuması
+    AyarK["U_PaySonuc"] := G.Add("Text", "x" LX " y" y + 24 " w488 h22", "")      ; PayPanel'in son okuması
+    G.SetFont("s9 norm cDefault")
+    AyarK["U_Metin"] := G.Add("Text", "x" LX " y" y + 48 " w488 h18", "")
     G.SetFont("s10 norm cDefault")
-    y += 96
+    y += 70
     ; [kontrol, ilk y, son okumada mı]: OCR alanı gizliyken hepsi UykuOcrBoy kadar,
     ; bildirim ayarları gizliyken "Son okuma" ayrıca UykuNtfyBoy kadar yukarı kayar
     global UykuAltKontrol := []

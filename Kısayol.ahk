@@ -70,7 +70,7 @@ SetTimer(GecmisIndirilenleriAl, 4000)        ; Geçmiş: tarayıcının kaydetti
 SetTimer(() => UyeIsinma(), -4000)                  ; %isim%: ilk kullanımda gecikmesin (tarayıcıyı önceden hazırla)
 SetTimer(UyeIsinma, 90000)
 SetTimer(() => GuncellemeDenetle(true), -20000)             ; GitHub'da yeni sürüm var mı (açılıştan 20 sn sonra)
-SetTimer(() => GuncellemeDenetle(true), 3 * 3600 * 1000)    ; ve 3 saatte bir
+SetTimer(() => GuncellemeDenetle(true), 10 * 60 * 1000)     ; ve 10 dakikada bir (yeni sürüm hemen fark edilsin)
 ; uyku modu program her açıldığında KAPALI başlar (açık bırakılıp bilgisayar kapatılsa bile)
 if AYAR.Uyku || UykuCalisiyor() {
     AYAR.Uyku := false

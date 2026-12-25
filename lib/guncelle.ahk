@@ -181,8 +181,16 @@ GuncellemeDenetle(sessiz := true, *) {
         return
     }
     GuncellemeBekliyor(true), GuncelleButonYazi()     ; düğmede «Güncelleme var!» yazsın
-    if sessiz && sorulan = surum
+    if sessiz {
+        ; arka plan denetimi: sohbetin ortasında pencere açıp yazdığın şeyi (Enter) kapmasın diye
+        ; sadece Windows bildirimi gösterilir (her yeni sürüm için bir kez); yüklemek için düğmeye basılır
+        if sorulan != surum {
+            sorulan := surum
+            TrayTip("Yeni sürüm: " surum "`nYüklemek için sağ üstteki «⬆ Güncelleme var!» düğmesine bas.", "🔄 Yeni güncelleme var", "Iconi")
+            Log("BILGI", "Yeni güncelleme bulundu: " surum)
+        }
         return
+    }
     sorulan := surum
     notlar := ""
     try notlar := GuncellemeNotlari(GuncellemeIste(GuncellemeAdres("yenilikler.txt")))
