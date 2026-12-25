@@ -2,6 +2,7 @@
 ; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
 
 # 25.12.2026
+- v1.3: güvenlik: ⏱ sayaç artık sadece LiveChat'in «Engage» sayfasında başlatılır; sohbet ekranındayken kod yanlışlıkla üyeye gönderilemez (uyarıda resimli anlatım var)
 - v1.2: güncelleştirme bölümü yenilendi: «Güncelleştirmeleri denetle» düğmesi, sonuç düğmenin üstünde görünür; yeni yükleme penceresi ve ilerleme çubuğu
 - v1.1: güncelleme bitince program pencere olarak açılır ve «Program güncellendi» yazar (yeni sürüm ve yenilikler)
 - Düzeltme: sürüm numarası (v1.0) güncellemeyle gelmiyordu, artık geliyor

@@ -379,6 +379,7 @@ SayacKonsolIle(kod, opera := false) {
     tus := opera ? "^+j" : "{F12}"
     Send(tus)
     Sleep(opera ? 3500 : 2500)                   ; konsolun açılıp yazmaya hazır olması için
+    SayacSayfaDenetle()                          ; bu arada başka sekmeye / sohbete geçildiyse dur
     ; Yapıştırma izni: tarayıcı "allow pasting" uyarısını ancak bir yapıştırma DENENİNCE gösterir.
     ; 1) zararsız bir deneme yapıştır ("1")  -> izin yoksa uyarı çıkar, varsa satıra 1 yazılır
     ; 2) izin cümlesini yaz + Enter. Tarayıcı Türkçe ise cümle de Türkçe istenir ("yapıştırmaya izin ver"),
@@ -396,12 +397,71 @@ SayacKonsolIle(kod, opera := false) {
     }
     Send("^a{Delete}")
     Sleep(250)
+    SayacSayfaDenetle()                          ; asıl kodu yapıştırmadan önce son kez
     PanoyaYaz(kod)
     Send("^v")
     Sleep(opera ? 1500 : 900)
     Send("{Enter}")
     Sleep(opera ? 1500 : 900)
     Send(tus)                                    ; konsolu kapat
+}
+
+; Sayaç sadece LiveChat'in «Engage» sayfasında başlatılır: orada mesaj yazılacak sohbet kutusu
+; olmadığı için, konsol açılmasa bile kod yanlışlıkla bir üyeye gönderilemez.
+; (Konsol ayrı pencerede açıldıysa başlığı "DevTools - my.livechatinc.com/engage/..." olur.)
+SayacSayfaUygun(baslik) => RegExMatch(baslik, "i)^(\(\d+\)\s*)?Engage\b") || RegExMatch(baslik, "i)^DevTools\b.*/engage")
+
+SayacSayfaDenetle() {
+    baslik := ""
+    try baslik := WinGetTitle("A")
+    if !SayacSayfaUygun(baslik)
+        throw Error("Öndeki sayfa artık LiveChat'in Engage sayfası değil, güvenlik için durduruldu.`n(Öndeki pencere: " baslik ")")
+}
+
+; "Önce Engage sayfasına geç" penceresi (resimli anlatım: livechat\engage_ipucu.png)
+SayacEngageUyari() {
+    t := AktifTema()
+    sahip := (IsSet(G) && IsObject(G) && DllCall("IsWindowVisible", "Ptr", G.Hwnd)) ? G : ""
+    bg := Gui((sahip ? "+Owner" sahip.Hwnd " " : "") "-MinimizeBox +AlwaysOnTop", "LiveChat sayacı")
+    bg.SetFont("s10", "Segoe UI")
+    serit := bg.Add("Text", "x0 y0 w6 h300")
+    bg.SetFont("s24 bold")
+    ikon := bg.Add("Text", "x24 y20 w44 h44 Center", "⚠")
+    bg.SetFont("s13 bold")
+    bg.Add("Text", "x80 y20 w420", "Önce Engage sayfasına geç")
+    bg.SetFont("s10 norm")
+    bg.Add("Text", "x80 y+6 w420", "Güvenlik için sayaç sadece LiveChat'in Engage sayfasında başlatılır. Orada sohbet kutusu olmadığı için kod yanlışlıkla bir üyeye gönderilemez.")
+    resim := A_ScriptDir "\livechat\engage_ipucu.png"
+    if FileExist(resim)
+        bg.Add("Picture", "x80 y+14 w420 h140 Border", resim)
+    bg.SetFont("s10 bold")
+    bg.Add("Text", "x80 y+14 w420", "Yapman gerekenler")
+    bg.SetFont("s10 norm")
+    bg.Add("Text", "x80 y+4 w420", "1.  LiveChat'te soldaki menüden «Engage»e tıkla.`n2.  Sonra ⏱ «Sayacı başlat»a tekrar bas.`n3.  Sayaç başlayınca «Chats»e dönebilirsin; sayaç çalışmaya devam eder.")
+    alt := bg.Add("Text", "x80 y+0 w1 h1")
+    alt.GetPos(, &ay)
+    by := ay + 18
+    bg.SetFont("s10 bold")
+    bt := bg.Add("Button", "x390 y" by " w110 h32 Default", "Tamam")
+    bg.SetFont("s10 norm")
+    bt.OnEvent("Click", (*) => bg.Destroy())
+    bg.OnEvent("Close", (*) => bg.Destroy())
+    bg.OnEvent("Escape", (*) => bg.Destroy())
+    TemaUygula(bg)
+    try PencereSimgesi(bg)
+    serit.Move(, , , by + 52)
+    serit.Opt("BackgroundE65100")
+    ikon.SetFont("cE65100")
+    hwnd := bg.Hwnd
+    if sahip
+        sahip.Opt("+Disabled")
+    EkrandaGoster(bg, "w524 h" by + 52)
+    bt.Focus()
+    WinWaitClose("ahk_id " hwnd)
+    if sahip {
+        sahip.Opt("-Disabled")
+        try WinActivate("ahk_id " sahip.Hwnd)
+    }
 }
 
 PanoyaYaz(metin) {
@@ -423,6 +483,13 @@ LiveChatSayacBaslat(*) {
         Bildir("LiveChat bulunamadı", "Tarayıcında LiveChat sekmesini aç (seçili sekme olsun), sonra tekrar dene.`n`nDesteklenen: Brave, Chrome, Edge, Opera, Opera GX, Vivaldi, Yandex, Firefox", "uyari", "LiveChat sayacı")
         return
     }
+    ; güvenlik: sadece Engage sayfasında (sohbet kutusu yok -> kod üyeye gidemez)
+    baslik := WinGetTitle("ahk_id " pencere)
+    if !SayacSayfaUygun(baslik) {
+        Log("UYARI", "Sayaç başlatılmadı: Engage sayfasında değil (" baslik ")")
+        SayacEngageUyari()
+        return
+    }
     ; Ayarlar'daki süreler sayfaya kodla birlikte gönderilir
     kod := "window.KS_SAYAC_AYAR={sinir:" AYAR.SayacSinir ",kirmizi:" AYAR.SayacKirmizi
         . ",ton:'" AYAR.SayacTon "',seviye:" AYAR.SayacSeviye "};`n" FileRead(dosya, "UTF-8")
@@ -432,10 +499,11 @@ LiveChatSayacBaslat(*) {
         if !WinWaitActive("ahk_id " pencere, , 3)
             throw Error("Tarayıcı öne getirilemedi")
         Sleep(300)
+        SayacSayfaDenetle()
         opera := WinGetProcessName("ahk_id " pencere) = "opera.exe"
         SayacKonsolIle(kod, opera)
         Log("BILGI", "LiveChat sayacı konsola yüklendi" (opera ? " (Opera)" : ""))
-        TrayTip("Sayaç başlatıldı. Bir sohbete mesaj gönderince adın yanında süre görünür.", "⏱ LiveChat sayacı")
+        TrayTip("Sayaç başlatıldı. Artık «Chats»e dönebilirsin; bir sohbete mesaj gönderince adın yanında süre görünür.", "⏱ LiveChat sayacı")
     } catch as e {
         Log("HATA", "LiveChat sayacı yüklenemedi: " e.Message)
         Bildir("Sayaç başlatılamadı", e.Message, "hata", "LiveChat sayacı")

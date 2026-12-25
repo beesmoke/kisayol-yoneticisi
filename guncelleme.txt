@@ -1,7 +1,7 @@
 ; Kısayol Yöneticisi - güncelleme listesi (program bunu okur)
 ; Her güncellemede surum numarasını büyüt (ör. 2026.12.24.2); ad = görünen genel sürüm (surum_adi.txt ile aynı)
-surum=2026.12.25.11
-ad=1.2
+surum=2026.12.25.12
+ad=1.3
 dosya=Kısayol.ahk
 dosya=kayıp öneri kelimeleri.txt
 dosya=kisayol.ico
@@ -23,4 +23,5 @@ dosya=livechat/KURULUM.txt
 dosya=livechat/gecmis_oku.js
 dosya=livechat/livechat_sayac.user.js
 dosya=livechat/livechat_sayac_KOD.txt
+dosya=livechat/engage_ipucu.png
 dosya=uyku/kapatma.py
