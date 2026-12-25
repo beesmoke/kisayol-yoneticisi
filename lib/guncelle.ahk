@@ -206,7 +206,7 @@ GuncellemeDenetle(sessiz := true, *) {
     notlar := ""
     try notlar := GuncellemeNotlari(GuncellemeIste(GuncellemeAdres("yenilikler.txt")))
     if GuncellemeSor(ad != "" ? "v" LTrim(ad, "vV") : surum, ProgramSurumAdi() != "" ? ProgramSurumAdi() : yerel, notlar)
-        GuncellemeUygula(surum, dosyalar)
+        GuncellemeUygula(surum, dosyalar, ad)
 }
 
 ; yenilikler.txt'nin ilk bölümü (en yeni tarih) -> kısa metin
@@ -264,7 +264,7 @@ GuncellemeSor(surum, yerel, notlar) {
 }
 
 ; ---------- uygula ----------
-GuncellemeUygula(surum, dosyalar) {
+GuncellemeUygula(surum, dosyalar, ad := "") {
     gecici := A_Temp "\ks_guncelleme_" A_TickCount
     yedek := A_ScriptDir "\yedek\guncelleme_oncesi_" RegExReplace(YerelSurum(), "[^\w.]", "_") "_" FormatTime(, "yyyy-MM-dd_HH-mm")
     TrayTip("Güncelleme indiriliyor…", "Kısayol Yöneticisi")
@@ -312,6 +312,8 @@ GuncellemeUygula(surum, dosyalar) {
             konan.Push(o[1])
         }
         FileOpen(A_ScriptDir "\surum.txt", "w", "UTF-8-RAW").Write(surum)
+        if ad != ""                                    ; genel sürüm adı (dosya listesinde unutulsa da yazılsın)
+            FileOpen(A_ScriptDir "\surum_adi.txt", "w", "UTF-8-RAW").Write(LTrim(ad, "vV"))
     } catch as e {
         Log("HATA", "Güncelleme yazılamadı, geri alınıyor: " e.Message)
         for yol in konan {
