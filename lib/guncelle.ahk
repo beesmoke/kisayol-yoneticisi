@@ -31,11 +31,47 @@ GuncellemeKaynagi() {
 GuncellemeSonrasiAcDosyasi() => A_Temp "\kisayol_guncelleme_ac.txt"
 
 GuncellemeSonrasiAc() {
+    ; güncellemeden hemen sonra mı açıldık? (yeni programın bıraktığı not ya da eski sürümlerin
+    ; de yaptığı gibi son 3 dakikada oluşturulmuş "yedek\guncelleme_oncesi_*" klasörü)
     f := GuncellemeSonrasiAcDosyasi()
-    if !FileExist(f)
-        return
+    yeni := FileExist(f) != ""
     try FileDelete(f)
-    SetTimer(() => YoneticiAc(), -300)
+    onceki := ""                              ; aynı güncelleme için bir kez göster
+    try onceki := IniRead(AYAR_DOSYASI, "Guncelleme", "SonBildirilen", "")
+    loop files A_ScriptDir "\yedek\guncelleme_oncesi_*", "D" {
+        if A_LoopFileName != onceki && DateDiff(A_Now, A_LoopFileTimeCreated, "Seconds") < 180 {
+            yeni := true
+            try IniWrite(A_LoopFileName, AYAR_DOSYASI, "Guncelleme", "SonBildirilen")
+            break
+        }
+    }
+    if yeni
+        SetTimer(GuncellendiGoster, -400)
+}
+
+; pencereyi aç, öne getir ve "Güncellendi" bilgisini göster
+GuncellendiGoster() {
+    YoneticiAc()
+    try {
+        WinRestore("ahk_id " G.Hwnd)
+        G.Opt("+AlwaysOnTop")                 ; başka pencerelerin arkasında kalmasın
+        WinActivate("ahk_id " G.Hwnd)
+        G.Opt("-AlwaysOnTop")
+    }
+    ad := ProgramSurumAdi(), surum := YerelSurum()
+    notlar := ""
+    try notlar := GuncellemeNotlari(FileRead(A_ScriptDir "\yenilikler.txt", "UTF-8"))
+    satirlar := StrSplit(notlar, "`n"), kisa := ""
+    for i, st in satirlar {
+        if i > 6 {
+            kisa .= "•  … (tamamı için «🆕 Yenilikler»)"
+            break
+        }
+        kisa .= st "`n"
+    }
+    Log("BILGI", "Güncelleme sonrası açıldı: " (ad != "" ? ad " / " : "") surum)
+    Bildir("Program güncellendi", "Kullandığın sürüm: " (ad != "" ? ad "   (" surum ")" : surum)
+        . (kisa != "" ? "`n`nYenilikler:`n" RTrim(kisa, "`n") : ""), "tamam", "Güncelleme tamamlandı")
 }
 
 ; programın genel sürüm adı (ör. "v1.0"): surum_adi.txt (her güncellemede GitHub'dan gelir)
