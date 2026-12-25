@@ -62,6 +62,8 @@ GuiOlustur() {
     btnGuncelle := G.Add("Text", "x800 y6 w170 h30 Center 0x200", "🔄  Güncelleme")
     G.SetFont("s12 bold")
     txtUygulama := G.Add("Text", "x600 y8 w400 h26 Right", "Kısayol Yöneticisi")
+    G.SetFont("s9 norm")
+    txtSurum := TemaSoluk(G.Add("Text", "x800 y14 w60 h20 Right", ProgramSurumAdi()))   ; genel sürüm (ör. v1.0)
     G.SetFont("s11 norm")
     btnKilit := TemaSoluk(G.Add("Text", "x1110 y7 w30 h28 Center 0x200 Hidden", ""))   ; eski kilit simgesi (artık kullanılmıyor)
     G.SetFont("s10 norm")
@@ -222,7 +224,8 @@ Yerlestir(g, mm, w, h) {
     gx := w - 12 - 170                       ; «Güncelleme» düğmesi en sağda
     btnGuncelle.Move(gx, 6)
     ux := Max(594, w - 456)                  ; sekmelerin (Yenilikler dahil) üstüne binmesin
-    txtUygulama.Move(ux, 10, gx - 14 - ux)
+    txtSurum.Move(gx - 70, 15)                  ; sürüm: düğmenin hemen solunda
+    txtUygulama.Move(ux, 10, gx - 76 - ux)
     btnKilit.Move(w - 42, 7)
     SB.Yerlestir(w, h + u)
     txtGrup.Move(10, u + 10, tvW)

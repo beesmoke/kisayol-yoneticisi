@@ -27,6 +27,15 @@ GuncellemeKaynagi() {
     return RTrim(k, "/") "/"
 }
 
+; programın genel sürüm adı (ör. "v1.0"): surum_adi.txt (her güncellemede GitHub'dan gelir)
+ProgramSurumAdi() {
+    s := ""
+    try s := Trim(FileRead(A_ScriptDir "\surum_adi.txt", "UTF-8"), " `t`r`n" Chr(0xFEFF))
+    if s = ""
+        return ""
+    return (SubStr(s, 1, 1) = "v" ? "" : "v") s
+}
+
 YerelSurum() {
     f := A_ScriptDir "\surum.txt"
     s := ""
@@ -159,13 +168,15 @@ GuncellemeDenetle(sessiz := true, *) {
             Bildir("Güncelleme denetlenemedi", "İnternet bağlantını kontrol et.`n`n" e.Message, "uyari", "Güncelleme")
         return
     }
-    surum := "", dosyalar := []
+    surum := "", dosyalar := [], ad := ""
     for satir in StrSplit(StrReplace(metin, "`r"), "`n") {
         satir := Trim(satir)
         if RegExMatch(satir, "i)^surum\s*=\s*(.+)$", &m)
             surum := Trim(m[1])
         else if RegExMatch(satir, "i)^dosya\s*=\s*(.+)$", &m)
             dosyalar.Push(Trim(m[1]))
+        else if RegExMatch(satir, "i)^ad\s*=\s*(.+)$", &m)          ; genel sürüm adı (ör. 1.1)
+            ad := Trim(m[1])
     }
     if surum = "" || !dosyalar.Length {
         Log("UYARI", "guncelleme.txt okunamadı (sürüm ya da dosya listesi yok)")
@@ -177,7 +188,7 @@ GuncellemeDenetle(sessiz := true, *) {
     if !SurumYeniMi(surum, yerel) {
         GuncellemeBekliyor(false), GuncelleButonYazi()
         if !sessiz
-            Bildir("Program güncel", "Kullandığın sürüm: " yerel, "tamam", "Güncelleme")
+            Bildir("Program güncel", "Kullandığın sürüm: " (ProgramSurumAdi() != "" ? ProgramSurumAdi() "   (" yerel ")" : yerel), "tamam", "Güncelleme")
         return
     }
     GuncellemeBekliyor(true), GuncelleButonYazi()     ; düğmede «Güncelleme var!» yazsın
@@ -186,7 +197,7 @@ GuncellemeDenetle(sessiz := true, *) {
         ; sadece Windows bildirimi gösterilir (her yeni sürüm için bir kez); yüklemek için düğmeye basılır
         if sorulan != surum {
             sorulan := surum
-            TrayTip("Yeni sürüm: " surum "`nYüklemek için sağ üstteki «⬆ Güncelleme var!» düğmesine bas.", "🔄 Yeni güncelleme var", "Iconi")
+            TrayTip("Yeni sürüm: " (ad != "" ? "v" LTrim(ad, "vV") : surum) "`nYüklemek için sağ üstteki «⬆ Güncelleme var!» düğmesine bas.", "🔄 Yeni güncelleme var", "Iconi")
             Log("BILGI", "Yeni güncelleme bulundu: " surum)
         }
         return
@@ -194,7 +205,7 @@ GuncellemeDenetle(sessiz := true, *) {
     sorulan := surum
     notlar := ""
     try notlar := GuncellemeNotlari(GuncellemeIste(GuncellemeAdres("yenilikler.txt")))
-    if GuncellemeSor(surum, yerel, notlar)
+    if GuncellemeSor(ad != "" ? "v" LTrim(ad, "vV") : surum, ProgramSurumAdi() != "" ? ProgramSurumAdi() : yerel, notlar)
         GuncellemeUygula(surum, dosyalar)
 }
 

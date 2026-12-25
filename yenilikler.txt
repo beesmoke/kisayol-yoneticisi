@@ -2,6 +2,7 @@
 ; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
 
 # 25.12.2026
+- Programın genel sürüm numarası (v1.0) sağ üstte, «Güncelleme» düğmesinin yanında görünüyor
 - Yeni güncelleme 10 dakika içinde fark edilir: Windows bildirimi gelir, sağ üstteki düğme yeşil olup «Güncelleme var!» yazar
 - Uyku modu paneli sıkılaştırıldı: «Son okuma» ve PayPanel sonucu pencere boyutunda da görünüyor
 - «🔄 Güncelleme» düğmesi sağ üst köşeye taşındı; yeni sürüm varsa yeşil olur ve «Güncelleme var!» yazar
