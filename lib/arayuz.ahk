@@ -1229,9 +1229,9 @@ AyarSekmesiOlustur() {
 
     ; ---- ⏱ LiveChat cevap sayacı ----
     y0 := y + 14, gb := Bolum("LiveChat cevap sayacı", y0, 556), y := y0 + 26
-    G.Add("Text", "x572 y" y + 4, "Turuncu olsun:")
+    G.Add("Text", "x572 y" y + 4, "İlk uyarı sesi:")
     AyarK["SayacKirmizi"] := G.Add("DropDownList", "x690 y" y " w90", SayacSureAdlari())
-    TemaSoluk(G.Add("Text", "x792 y" y + 4 " w270 cGray", "1 dk sonra kırmızı  ·  sınır 4:00 (sabit)"))
+    TemaSoluk(G.Add("Text", "x792 y" y + 4 " w270 cGray", "uzantıda simgesinden ayarlanır"))
     AyarK["SayacKirmizi"].OnEvent("Change", (*) => SayacAyarSec())
     y += 36
     G.Add("Text", "x572 y" y + 4, "Uyarı sesi:")

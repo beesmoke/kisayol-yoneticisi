@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      7.0
+// @version      7.2
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '7.0';
+  const SURUM = '7.2';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -58,7 +58,7 @@
     .ks-yesil{background:#2e7d32}.ks-kirmizi{background:#c62828}.ks-turuncu{background:#ef6c00}
     .ks-dolu{background:#b71c1c;animation:ksYanip .6s steps(2,start) infinite}
     /* dakika göstergesi (halka): ilerleme dairesi + "1 dk"
-       normal: gri halka dakikanın içinde ilerler | 2 dk'ya son 30 sn: turuncu halka boşalır, ortada saniye
+       normal: gri halka dakikanın içinde ilerler | 2 dk'ya son 25 sn: turuncu halka boşalır, ortada saniye
        2 dk+: kırmızı | 3 dk'ya son 25 sn: kırmızı halka boşalır, ortada saniye */
     .ks-dk{display:inline-flex;align-items:center;gap:5px;margin-left:6px;height:20px;vertical-align:middle;user-select:none;white-space:nowrap;
       font:700 12px/20px Inter,Segoe UI,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.2px;color:#9aa1ad;transition:color .35s}
@@ -97,66 +97,46 @@
        Karttaki yazılar CSS ile (content: attr()) çizilir: sayfada metin olarak görünmez, sayfa okumasına karışmaz. */
     .ks-kart-rel{position:relative!important}
     .ks-kart [data-t]::after{content:attr(data-t)}
-    .ks-kart{position:absolute;inset:4px 6px;z-index:5;pointer-events:none;box-sizing:border-box;font-family:Inter,Segoe UI,Arial,sans-serif;color:#e6e8ec;
-      background:#1f232b;border-radius:12px;padding:7px 12px 6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 2px 8px rgba(0,0,0,.25);border-top:4px solid var(--r,#34c759);
-      display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden}
-    .ks-kart>*{flex-shrink:0}            /* içerik sıkışıp son mesaj satırı ezilmesin; sığmazsa satır büyütülür */
-    .ks-kart.ks-acik{box-shadow:inset 0 0 0 2px #3b82f6,0 2px 8px rgba(0,0,0,.25)}
+    .ks-kart{position:absolute;inset:4px 6px;z-index:5;pointer-events:none;box-sizing:border-box;font-family:Inter,Segoe UI,Arial,sans-serif;color:#e4e7ec;
+      font-variant-numeric:tabular-nums;background:#1e2229;border-radius:8px;padding:8px 12px;box-shadow:inset 0 0 0 1px #2c313b;
+      display:flex;align-items:center;gap:13px;overflow:hidden}
+    .ks-kart>*{flex-shrink:0}
+    .ks-kart.ks-acik{background:#232a36;box-shadow:inset 0 0 0 1px #4a78c8}
     .ks-kart.ks-dolu-k{animation:ksKartN 1.2s ease-in-out infinite}
-    @keyframes ksKartN{50%{box-shadow:inset 0 0 0 1px rgba(255,59,48,.85),0 0 12px rgba(255,59,48,.5)}}
-    .ks-kart-ust{display:flex;align-items:center;gap:10px;min-width:0}
-    .ks-kart-av{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff}
-    .ks-kart-ad{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
-    .ks-kart-blok{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-    .ks-kart-zaman{display:flex;align-items:center;gap:6px}
-    .ks-kart-sn{display:inline-block;padding:0 9px;height:22px;line-height:22px;border-radius:11px;font:800 14px/22px Inter,Segoe UI,Arial;
-      font-variant-numeric:tabular-nums;letter-spacing:.3px;color:#fff;background:#2e7d32}
-    .ks-kart-sn.ks-yesil{background:#2e7d32}.ks-kart-sn.ks-turuncu{background:#ef6c00}.ks-kart-sn.ks-kirmizi{background:#c62828}
-    .ks-kart-sn.ks-dolu{background:#b71c1c;animation:ksYanip .6s steps(2,start) infinite}
-    .ks-kart-halka{position:relative;width:22px;height:22px;flex:none}
-    .ks-kart-halka i{position:absolute;inset:0;border-radius:50%;
-      background:conic-gradient(var(--ks-renk,#6b7280) calc(var(--ks-oran,0) * 1%),var(--ks-zemin,#2f3440) 0);
-      -webkit-mask:radial-gradient(circle,transparent 7.4px,#000 8px);mask:radial-gradient(circle,transparent 7.4px,#000 8px)}
-    .ks-kart-halka b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 9px/1 Inter,Segoe UI,Arial;color:#fff}
-    .ks-kart-halka.ks-k-yakin{--ks-renk:#f59e0b;--ks-zemin:#3a2a12;animation:ksHalkaS 1.2s ease-in-out infinite}
-    .ks-kart-halka.ks-k-kirmizi{--ks-renk:#ff0800;--ks-zemin:#3a1414}
-    .ks-kart-halka.ks-k-uc{animation:ksHalkaS 1.2s ease-in-out infinite}
-    @keyframes ksHalkaS{50%{transform:scale(1.15)}}
-    .ks-kart-dks{display:inline-block;padding:0 9px;height:22px;line-height:22px;border-radius:11px;font:800 13px/22px Inter,Segoe UI,Arial;
-      color:#c7ccd6;background:#2a2f3a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
-    .ks-kart-dks.ks-k-yakin{color:#fff;background:linear-gradient(90deg,#f59e0b,#ea580c);box-shadow:0 0 6px rgba(234,88,12,.55)}
-    .ks-kart-dks.ks-k-kirmizi{color:#fff;background:#ff0800;text-transform:uppercase;letter-spacing:.4px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 0 8px rgba(255,8,0,.6)}
-    .ks-kart-dks.ks-k-uc{animation:ksKapsulK 1.2s ease-in-out infinite}
+    @keyframes ksKartN{50%{box-shadow:inset 0 0 0 1px #e5534b}}
+    /* dakika halkası: ortasında saatin dakikasına göre "N dk"; 2 ve 3 dakikaya son 25 sn'de geri sayar ve boşalır.
+       yeşil: 0-1 dk | turuncu: 2 dk'ya geri sayım | kırmızı: 2 dk ve sonrası */
+    .ks-kart-halka{position:relative;width:62px;height:62px;display:flex;align-items:center;justify-content:center}
+    .ks-kart-halka i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--r,#3fb56b) calc(var(--ks-oran,0) * 1%),#333a46 0);
+      -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3.4px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3.4px))}
+    .ks-kart-halka b{font-size:16px;line-height:18px;font-weight:600}
+    .ks-kart-orta{flex:1 1 0;min-width:0}
+    .ks-kart-ust{display:flex;align-items:center;gap:6px;min-width:0}
+    .ks-kart-ad{flex:1;min-width:0;font-weight:600;font-size:14px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* geri sayım sırasında halkada saniye göründüğü için dakika sağ üstte etiket olarak durur */
+    .ks-kart-dk{flex:none;padding:0 7px;border-radius:5px;font-size:11.5px;line-height:18px;font-weight:600;color:#1b1206;background:#e8973a}
+    .ks-kart-dk.ks-k-kirmizi{color:#fff;background:#d8433b}
+    .ks-kart-dk.ks-bos{display:none}
     /* kartın üstüne çıkarılan satır düğmeleri (✕ sohbeti kapat vb.): kart temasına uygun yuvarlak koyu düğme */
     /* sadece satırın üstüne gelince (LiveChat de düğmeleri o zaman gösterir); görünürlüğüne biz karışmayız */
     .ks-kartli:hover .ks-ust-dugme{background:#2a2f3a!important;color:#e6e8ec!important;border-radius:50%!important;
       box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.12)!important;transition:background-color .15s,color .15s}
     .ks-kartli:hover .ks-ust-dugme:hover{background:#ff3b30!important;color:#fff!important}
-    .ks-kart-kut{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 5px}
-    .ks-kart-kut>div{background:#262b35;border-radius:8px;padding:4px 4px 3px;text-align:center}
-    .ks-kart-kut b{display:flex;justify-content:center;align-items:center;gap:5px;font-size:16px;font-variant-numeric:tabular-nums}
-    .ks-kart-kut b svg{width:14px;height:14px;fill:currentColor}.ks-kart-kut em{font-style:normal}
-    .ks-kart-kut s{display:block;text-decoration:none;font-size:9.5px;color:#8a909c;text-transform:uppercase;letter-spacing:.3px;margin-top:1px}
-    .ks-kart-kut .ks-bekle{opacity:.5}
-    /* son mesaj: kimin yazdığı etiketiyle, ince renkli kenarlı bir önizleme kutusu
-       üye: mavi kenar + mavi "ÜYE" etiketi, beyaz yazı | sen: gri kenar + "SEN" etiketi, soluk yazı */
-    .ks-kart-msj{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 9px 5px 8px;border-radius:7px;
-      background:#232833;box-shadow:inset 3px 0 0 #5b6270}
-    .ks-kart-msj.ks-bos{display:none}
-    .ks-kart-msj.ks-uye-msj{background:linear-gradient(90deg,rgba(59,130,246,.16),rgba(59,130,246,.05));box-shadow:inset 3px 0 0 #3b82f6}
-    .ks-msj-kim{flex:none;display:inline-flex;align-items:center;gap:4px;height:17px;padding:0 6px;border-radius:5px;
-      font:800 9.5px/17px Inter,Segoe UI,Arial,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:#c7ccd6;background:#3a404c}
-    .ks-msj-kim svg{width:10px;height:10px;fill:currentColor}.ks-msj-kim i{font-style:normal}
-    .ks-uye-msj .ks-msj-kim{color:#fff;background:#3b82f6}
-    .ks-msj-yazi{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;line-height:17px;color:#9aa1ad}
-    .ks-uye-msj .ks-msj-yazi{color:#eef1f5;font-weight:500}
-    /* satır büyütülemiyorsa (LiveChat satır yüksekliğini sabit tutuyorsa) dar kart: kutucuklar küçük, tek satırda */
-    .ks-kart.ks-dar{padding:5px 10px;border-top-width:3px}
-    .ks-kart.ks-dar .ks-kart-av{width:26px;height:26px;font-size:12px}
-    .ks-kart.ks-dar .ks-kart-ad{font-size:13.5px}.ks-kart.ks-dar .ks-kart-blok{flex-direction:row;align-items:center;gap:8px}
-    .ks-kart.ks-dar .ks-kart-kut{display:flex;gap:10px;margin:3px 0 0 36px}
-    .ks-kart.ks-dar .ks-kart-kut>div{background:none;padding:0}.ks-kart.ks-dar .ks-kart-kut s{display:none}
-    .ks-kart.ks-dar .ks-kart-kut b{font-size:12.5px;gap:3px}.ks-kart.ks-dar .ks-kart-kut b svg{width:11px;height:11px}
+    .ks-kart-oy{display:flex;gap:16px;margin-top:5px;font-size:12px;line-height:16px;color:#d5d9e0}
+    .ks-kart-oy span{display:inline-flex;align-items:center;gap:5px}
+    .ks-kart-oy em{font-style:normal;font-weight:600}
+    .ks-kart svg{width:12px;height:12px;fill:currentColor;flex:none}
+    .ks-kart-oy .ks-sifir,.ks-kart-oy .ks-sifir svg{color:#949ba8}
+    .ks-kart-oy .ks-bekle{opacity:.5}
+    /* son mesaj: üyeninki açık renk; seninki soluk ve başında cevap oku */
+    .ks-kart-msj{display:flex;align-items:center;gap:5px;min-width:0;font-size:12.5px;line-height:18px;color:#949ba8}
+    .ks-kart-msj.ks-bos{visibility:hidden}
+    .ks-kart-msj.ks-uye-msj{color:#d5d9e0}.ks-kart-msj.ks-uye-msj svg{display:none}
+    .ks-msj-yazi{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* satır büyütülemiyorsa (LiveChat satır yüksekliğini sabit tutuyorsa) dar kart: küçük halka, son mesaj yok */
+    .ks-kart.ks-dar{padding:4px 10px;gap:10px}
+    .ks-kart.ks-dar .ks-kart-halka{width:44px;height:44px}.ks-kart.ks-dar .ks-kart-halka b{font-size:12px}
+    .ks-kart.ks-dar .ks-kart-oy{margin-top:1px}
     .ks-kart.ks-dar .ks-kart-msj{display:none}`;
   document.head.appendChild(stil);
 
@@ -354,6 +334,7 @@
   let listeGoruldu = false;                    // sohbet listesi bu sayfada en az bir kez görüldü mü
   const kapananlar = new Set();                // sohbeti kapanmış görülen üyeler
   let gizliYazildi = false;
+  const GERI_SN = 25;                          // dakika dolmadan kaç saniye kala geri sayım başlar
   function guncelle() {
     const simdi = Date.now();
     // önceki sürümden mesaj balonlarına yanlışlıkla eklenmiş rozetleri temizle
@@ -438,18 +419,16 @@
         rozet.insertAdjacentElement('afterend', dkRozet);
       }
       const dk = Math.floor(simdi / 60000) - Math.floor(zaman / 60000);
-      // 2 dk olmasına 30 sn ve daha az kaldıysa parantez içinde geri sayım:  "1 dk (25 sn)"  (turuncu)
-      // bir sonraki dakikaya kalan saniye: 2 dk'ya son 30 sn (turuncu), 3 dk'ya son 25 sn (kırmızı) geri sayılır
+      // bir sonraki dakikaya kalan saniye: 2 dk'ya (turuncu) ve 3 dk'ya (kırmızı) son 25 sn geri sayılır
       const ikiyeKalan = Math.ceil(((Math.floor(simdi / 60000) + 1) * 60000 - simdi) / 1000);
-      const yakin = dk === 1 && ikiyeKalan <= 30;
-      const ucYakin = dk === 2 && ikiyeKalan <= 25;
-      const pencere = yakin ? 30 : 25;
+      const yakin = dk === 1 && ikiyeKalan <= GERI_SN;
+      const ucYakin = dk === 2 && ikiyeKalan <= GERI_SN;
       const sayEl = dkRozet.querySelector('.ks-dk-say'), halka = dkRozet.querySelector('.ks-halka'), snEl = halka.querySelector('b');
       if (sayEl.textContent !== dk + ' dk') sayEl.textContent = dk + ' dk';
       const geriYazi = (yakin || ucYakin) ? String(ikiyeKalan) : '';
       if (snEl.textContent !== geriYazi) snEl.textContent = geriYazi;
       // halkanın doluluğu: geri sayımda kalan süre (boşalır), değilse dakikanın içinde geçen süre (dolar); 3 dk+ tam dolu
-      const oran = (yakin || ucYakin) ? ikiyeKalan / pencere * 100 : dk >= 3 ? 100 : (60 - ikiyeKalan) / 60 * 100;
+      const oran = (yakin || ucYakin) ? ikiyeKalan / GERI_SN * 100 : dk >= 3 ? 100 : (60 - ikiyeKalan) / 60 * 100;
       halka.style.setProperty('--ks-oran', Math.max(0, Math.min(100, oran)).toFixed(1));
       dkRozet.title = (yakin || ucYakin) ? (dk + 1) + ' dakikaya ' + ikiyeKalan + ' saniye kaldı' : 'Saatin dakikasına göre: son mesajını attığın dakikadan bu yana kaç dakika geçti';
       dkRozet.classList.toggle('ks-dk-uc', ucYakin);
@@ -468,7 +447,7 @@
       }
       rozet.className = 'ks-sayac ' + sinif;
       rozet.textContent = yazi;
-      kartlar.push({ anahtar: ad, ad: metin(adEl), adEl, satir, sinif, yazi, dk, yakin, ucYakin, ikiyeKalan });
+      kartlar.push({ anahtar: ad, ad: metin(adEl), adEl, satir, sinif, oran: Math.max(0, Math.min(100, oran)), dk, yakin, ucYakin, ikiyeKalan });
       // uyarı sesleri (Ayarlar'da seçilen ses): turuncu olunca 1 kez, kırmızı olunca 1 kez,
       // süre dolunca (⚠) 2 kez çalar — her biri bir kez
       for (const [esik, tekrar] of [[KIRMIZI_SN, 1], [KIRMIZI_SN + 60, 1], [SINIR_SN, 2]]) {
@@ -486,16 +465,13 @@
   // LiveChat'in sol taraftaki sohbet listesinde her açık sohbet satırı bir bilgi kartı olarak çizilir:
   // süre, 👍 / 👎 / 💬 ve son mesaj. Satır büyütülebiliyorsa geniş kart, büyütülemiyorsa dar kart.
   // Kart satırın üstüne oturur; tıklayınca LiveChat'in kendi satırı tıklanır (sohbet açılır).
-  const KART_YUKSEKLIK = 138;
-  const KART_RENK = { 'ks-yesil': '#34c759', 'ks-turuncu': '#f59e0b', 'ks-kirmizi': '#ff3b30', 'ks-dolu': '#ff3b30' };
-  const AV_RENK = ['#7c3aed', '#0891b2', '#db2777', '#16a34a', '#ea580c', '#2563eb', '#9333ea', '#0d9488'];
-  const avRenk = ad => { let h = 0; for (const c of ad) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_RENK[h % AV_RENK.length]; };
+  const KART_YUKSEKLIK = 94;
+  const KART_RENK = { yesil: '#3fb56b', turuncu: '#e8973a', kirmizi: '#e5534b' };
   const IK_YUKARI = '<svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
   const IK_ASAGI = '<svg viewBox="0 0 24 24"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>';
   const IK_SOHBET = '<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>';
   const kartliSatirlar = new Set();
   const IK_CEVAP = '<svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>';
-  const IK_KISI = '<svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
 
   // satırdaki son mesaj (ad, zaman ve bizim rozetlerimiz hariç en uzun yazı) ve onu KİMİN yazdığı.
   // LiveChat son mesajı temsilci (sen) yazdıysa yazının soluna küçük bir "cevap" oku (↰ simgesi) koyar;
@@ -595,36 +571,26 @@
         el = document.createElement('div');
         el.className = 'ks-kart';
         el.setAttribute('aria-hidden', 'true');
-        el.innerHTML = '<div class="ks-kart-ust"><div class="ks-kart-av"></div><div class="ks-kart-blok"><div class="ks-kart-ad"></div>'
-          + '<div class="ks-kart-zaman"><span class="ks-kart-sn"></span><span class="ks-kart-halka"><i></i><b></b></span><span class="ks-kart-dks"></span></div></div></div>'
-          + '<div class="ks-kart-kut"><div><b style="color:#34c759">' + IK_YUKARI + '<em data-t=""></em></b><s data-t="Beğeni"></s></div>'
-          + '<div><b style="color:#ff3b30">' + IK_ASAGI + '<em data-t=""></em></b><s data-t="Kötü oy"></s></div>'
-          + '<div><b style="color:#8fb8ff">' + IK_SOHBET + '<em data-t=""></em></b><s data-t="Sohbet"></s></div></div>'
-          + '<div class="ks-kart-msj ks-bos"><span class="ks-msj-kim"><i></i></span><span class="ks-msj-yazi"></span></div>';
+        el.innerHTML = '<div class="ks-kart-halka"><i></i><b></b></div>'
+          + '<div class="ks-kart-orta"><div class="ks-kart-ust"><div class="ks-kart-ad"></div><span class="ks-kart-dk ks-bos"></span></div>'
+          + '<div class="ks-kart-msj ks-bos">' + IK_CEVAP + '<span class="ks-msj-yazi"></span></div>'
+          + '<div class="ks-kart-oy"><span><b style="display:contents;color:#3fb56b">' + IK_YUKARI + '</b><em></em></span>'
+          + '<span><b style="display:contents;color:#e5534b">' + IK_ASAGI + '</b><em></em></span>'
+          + '<span><b style="display:contents;color:#7ea6e8">' + IK_SOHBET + '</b><em></em></span></div></div>';
         satir.appendChild(el);
       }
-      el.classList.toggle('ks-dar', satir.getBoundingClientRect().height < 112);
+      el.classList.toggle('ks-dar', satir.getBoundingClientRect().height < 86);
       const set = (sec, deger) => { const e = el.querySelector(sec); if (e.dataset.t !== deger) e.dataset.t = deger; };
-      // eski sayaçlar kartın içinde: saniye sayacı (0:12) + dakika halkası (son saniyelerde geri sayar) + "1 dk"
-      el.style.setProperty('--r', KART_RENK[k.sinif] || '#34c759');
-      el.querySelector('.ks-kart-av').style.background = avRenk(k.ad);
-      set('.ks-kart-av', (k.ad.trim()[0] || '?').toLocaleUpperCase('tr'));
+      // halka: saatin dakikasına göre "1 dk"; bir sonraki dakikaya son 25 sn'de "18 sn" diye geri sayar
+      const geri = k.yakin || k.ucYakin;
+      el.style.setProperty('--r', k.dk >= 2 ? KART_RENK.kirmizi : k.yakin ? KART_RENK.turuncu : KART_RENK.yesil);
+      el.style.setProperty('--ks-oran', k.oran.toFixed(1));
+      set('.ks-kart-halka b', geri ? k.ikiyeKalan + ' sn' : k.dk + ' dk');
       set('.ks-kart-ad', k.ad);
-      const sn = el.querySelector('.ks-kart-sn');
-      sn.className = 'ks-kart-sn ' + k.sinif;
-      set('.ks-kart-sn', k.yazi);
-      const halka = el.querySelector('.ks-kart-halka'), pencere = k.yakin ? 30 : 25;
-      const oran = (k.yakin || k.ucYakin) ? k.ikiyeKalan / pencere * 100 : k.dk >= 3 ? 100 : (60 - k.ikiyeKalan) / 60 * 100;
-      halka.style.setProperty('--ks-oran', Math.max(0, Math.min(100, oran)).toFixed(1));
-      halka.classList.toggle('ks-k-yakin', k.yakin);
-      halka.classList.toggle('ks-k-kirmizi', k.dk >= 2);
-      halka.classList.toggle('ks-k-uc', k.ucYakin);
-      set('.ks-kart-halka b', (k.yakin || k.ucYakin) ? String(k.ikiyeKalan) : '');
-      const dks = el.querySelector('.ks-kart-dks');
-      dks.classList.toggle('ks-k-yakin', k.yakin);
-      dks.classList.toggle('ks-k-kirmizi', k.dk >= 2);
-      dks.classList.toggle('ks-k-uc', k.ucYakin);
-      set('.ks-kart-dks', k.dk + ' dk');
+      const dkEl = el.querySelector('.ks-kart-dk');
+      dkEl.classList.toggle('ks-bos', !geri);
+      dkEl.classList.toggle('ks-k-kirmizi', k.dk >= 2);
+      set('.ks-kart-dk', k.dk + ' dk');
       satirDugmeleri(satir);
       if (!kullaniciAdlari[k.anahtar] && gorunenAdKullanici[k.ad]) {
         kullaniciAdlari[k.anahtar] = gorunenAdKullanici[k.ad];
@@ -636,22 +602,18 @@
       const sayi = (v, bekle) => v === undefined ? (bekle ? '…' : '–') : String(v);
       const bekle = !!(o && o.yukleniyor), topBekle = !!(o && (o.yukleniyor || o.topBekle));
       const degerler = o && !o.hata ? [sayi(o.iyi, bekle), sayi(o.kotu, bekle), sayi(o.top, topBekle)] : ['–', '–', '–'];
-      el.querySelectorAll('.ks-kart-kut em').forEach((e, i) => {
+      el.querySelectorAll('.ks-kart-oy em').forEach((e, i) => {
         if (e.dataset.t !== degerler[i]) e.dataset.t = degerler[i];
         e.parentElement.classList.toggle('ks-bekle', i < 2 ? bekle : topBekle);
+        e.parentElement.classList.toggle('ks-sifir', !(parseInt(degerler[i], 10) > 0));
       });
       const sm = satirMesaji(satir, k.ad);
       const msj = el.querySelector('.ks-kart-msj');
       msj.classList.toggle('ks-bos', !sm.metin);
       msj.classList.toggle('ks-uye-msj', !sm.ben);
       set('.ks-msj-yazi', sm.metin || '');
-      const kim = msj.querySelector('.ks-msj-kim');
-      if (kim.dataset.k !== (sm.ben ? 'sen' : 'uye')) {
-        kim.dataset.k = sm.ben ? 'sen' : 'uye';
-        kim.innerHTML = (sm.ben ? IK_CEVAP : IK_KISI) + '<i data-t="' + (sm.ben ? 'Sen' : 'Üye') + '"></i>';
-      }
       el.classList.toggle('ks-acik', k.anahtar === acik);
-      el.classList.toggle('ks-dolu-k', k.sinif === 'ks-dolu');
+      el.classList.toggle('ks-dolu-k', k.dk >= 4);
       // kartın içi sığmıyorsa (yazı tipi / ekran ölçeği büyükse son mesaj satırı kesiliyordu) satırı o kadar büyüt
       if (satir.dataset.ksMinH !== undefined && !el.classList.contains('ks-dar')) {
         const tasma = el.scrollHeight - el.clientHeight;

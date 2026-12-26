@@ -1,0 +1,26 @@
+LIVECHAT CEVAP SAYACI  -  tarayıcı uzantısı
+===========================================
+
+Kurulum (Brave, Chrome, Edge, Opera)
+  1. Adres çubuğuna yaz:   brave://extensions
+     (Chrome: chrome://extensions   Edge: edge://extensions   Opera: opera://extensions)
+  2. "Geliştirici modu"nu aç.
+  3. "Paketlenmemiş öğe yükle" (Load unpacked) düğmesine bas ve bu klasörü (livechat-uzanti) seç.
+  4. Tampermonkey'de sayaç betiği varsa orada kapat.
+  5. LiveChat sekmesini yenile (F5). Sekme başlığının sonunda ⏱ ve sürüm numarasını görürsün.
+
+Kısayol programındaki «Sayacı başlat» düğmesi de aynı adımları tarayıcına göre gösterir.
+Firefox ve Yandex mağaza dışı uzantıyı tutmaz: orada Tampermonkey kullan (adımlar aynı pencerede).
+Opera'yı kapatıp açınca uzantı listeden silinmişse yine Tampermonkey yolunu kullan.
+
+Artık LiveChat her açıldığında sayaç kendiliğinden başlar.
+Bu klasörü silme ya da taşıma: tarayıcı uzantıyı buradan okur.
+
+Ayarlar
+  Uzantı simgesine tıkla: ilk uyarı sesinin süresi, ses türü ve ses seviyesi. Hemen uygulanır.
+  Kısayol programındaki sayaç ayarları uzantıya geçmez.
+
+Sayaç güncellenince
+  Program güncellemesi bu klasördeki dosyaları da yeniler. Sonra uzantılar sayfasında uzantının
+  yenile (↻) düğmesine bas ve LiveChat'i yenile (F5).
+  Tampermonkey kullanıyorsan programdan kodu yeniden kopyalayıp betiğe yapıştır.

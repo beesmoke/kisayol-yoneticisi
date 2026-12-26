@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>LiveChat sayacı</title>
+<style>
+  body{margin:0;width:290px;padding:16px;box-sizing:border-box;background:#1f232b;color:#e6e8ec;font:14px/1.4 "Segoe UI",Arial,sans-serif}
+  h1{margin:0 0 12px;font-size:16px}
+  label{display:block;margin:12px 0 4px;color:#aeb4bf;font-size:13px}
+  select{width:100%;padding:7px 8px;border:1px solid #3a404c;border-radius:6px;background:#2a2f3a;color:inherit;font:inherit}
+  input[type=range]{width:100%;margin:0;accent-color:#3b82f6}
+  button{width:100%;margin-top:14px;padding:8px;border:0;border-radius:6px;background:#2563eb;color:#fff;font:600 14px "Segoe UI",Arial,sans-serif;cursor:pointer}
+  button:hover{background:#1d4ed8}
+  :focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+  p{margin:12px 0 0;color:#aeb4bf;font-size:12px}
+</style>
+</head>
+<body>
+  <h1>LiveChat cevap sayacı</h1>
+  <label for="kirmizi">İlk uyarı sesinin süresi</label>
+  <select id="kirmizi"></select>
+  <label for="ton">Uyarı sesi</label>
+  <select id="ton"></select>
+  <label for="seviye">Ses seviyesi: <span id="seviyeYazi"></span></label>
+  <input id="seviye" type="range" min="5" max="100" step="5">
+  <button id="dene" type="button">Sesi dene</button>
+  <p id="aciklama"></p>
+  <script src="varsayilan.js"></script>
+  <script src="ayarlar.js"></script>
+</body>
+</html>

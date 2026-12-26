@@ -2,17 +2,21 @@ LIVECHAT CEVAP SÜRESİ SAYACI  -  kurulum
 =========================================
 
 Ne yapar?
-  Bir sohbete mesaj gönderdiğin anda, soldaki "My chats" listesinde üyenin adının
-  yanında 0:01'den saymaya başlayan bir sayaç çıkar. O sohbete yeni mesaj atınca 0:01'e döner.
-     yeşil   : 0:01 - 1:59
-     turuncu : 2:00'dan sonra (kısa uyarı sesi)
-     kırmızı : turuncudan 1 dakika sonra (aynı uyarı sesi)
-     4:00 ⚠  : süre doldu, yanıp söner (ikinci uyarı sesi), sen yazana kadar böyle kalır
+  Bir sohbete mesaj gönderdiğin anda, soldaki "My chats" listesinde o sohbet bir karta dönüşür.
+  Karttaki halka, son mesajından beri kaç dakika geçtiğini saatin dakikasına göre gösterir.
+     yeşil   : 0 dk ve 1 dk
+     turuncu : 2 dakikaya son 25 saniye, geri sayar
+     kırmızı : 2 dk ve sonrası (3 dakikaya son 25 saniyede yine geri sayar)
+     4 dk    : kartın kenarı yanıp söner, sen yazana kadar böyle kalır
+  Uyarı sesi son mesajından 2:00, 3:00 ve 4:00 sonra çalar (ilk süre ayarlanabilir).
   Sağ tık       -> o sohbetin sayacı kalkar
 
-  Turuncu olma süresi ve uyarı sesi Kısayol Yöneticisi › Ayarlar › "LiveChat cevap sayacı"
+  İlk uyarı sesinin süresi ve sesin türü Kısayol Yöneticisi › Ayarlar › "LiveChat cevap sayacı"
   bölümünden değiştirilir; sayaç da oradaki "⏱ Sayacı başlat" düğmesiyle (ya da kısayol
-  çubuğundaki ⏱ ile) tek tıkla kurulur. Tampermonkey'de varsayılanlar geçerlidir (sınır 4:00 sabit, 2:00'da kırmızı).
+  çubuğundaki ⏱ ile) tek tıkla kurulur. Tampermonkey'de varsayılanlar geçerlidir (ilk ses 2:00'da).
+
+EN KOLAYI: tarayıcı uzantısı. Bir kez kurulur, LiveChat açılınca kendiliğinden başlar.
+  Anlatım: livechat-uzanti klasöründeki KURULUM.txt. Kurarsan aşağıdakilere gerek yok.
 
 -------------------------------------------------
 A) HIZLI DENEME  (konsol - sayfa yenilenince gider)
@@ -23,7 +27,7 @@ A) HIZLI DENEME  (konsol - sayfa yenilenince gider)
    (Brave "allow pasting" yazmanı isterse önce   allow pasting   yazıp Enter'a bas,
     sonra tekrar yapıştır.)
 4. Konsolda yeşil "[Kısayol] LiveChat cevap süresi sayacı çalışıyor" yazısını gör.
-5. Bir sohbete mesaj gönder -> listede adın yanında 0:01, 0:02 ... görmelisin.
+5. Bir sohbete mesaj gönder -> listede o sohbetin kartını görmelisin.
 
 -------------------------------------------------
 B) KALICI KURULUM  (Tampermonkey - her açılışta kendiliğinden çalışır)

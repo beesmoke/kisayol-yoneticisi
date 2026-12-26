@@ -89,6 +89,7 @@ return
 #Include %A_ScriptDir%\lib\btk.ahk
 #Include %A_ScriptDir%\lib\guvenli.ahk
 #Include %A_ScriptDir%\lib\uye.ahk
+#Include %A_ScriptDir%\lib\uzanti.ahk
 #Include %A_ScriptDir%\lib\sohbet.ahk
 #Include %A_ScriptDir%\lib\gecmis.ahk
 #Include %A_ScriptDir%\lib\oneri.ahk

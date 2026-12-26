@@ -367,7 +367,7 @@ UiaAgacYaz(pencere, dosya) {
 }
 
 ; ============================================================
-;  ⏱ LiveChat cevap süresi sayacını tek tuşla başlatır
+;  ⏱ LiveChat cevap süresi sayacını kurmadan başlatır (uzanti.ahk › «Kurmadan başlat»)
 ;  livechat\livechat_sayac_KOD.txt içindeki kodu tarayıcıdaki LiveChat
 ;  sekmesinin konsoluna (F12 › Console) yapıştırıp çalıştırır, konsolu kapatır.
 ;  (Sayaç zaten çalışıyorsa kod kendini ikinci kez yüklemez.)
@@ -437,7 +437,7 @@ SayacEngageUyari() {
     bg.SetFont("s10 bold")
     bg.Add("Text", "x80 y+14 w420", "Yapman gerekenler")
     bg.SetFont("s10 norm")
-    bg.Add("Text", "x80 y+4 w420", "1.  LiveChat'te soldaki menüden «Engage»e tıkla.`n2.  Sonra ⏱ «Sayacı başlat»a tekrar bas.`n3.  Sayaç başlayınca «Chats»e dönebilirsin; sayaç çalışmaya devam eder.")
+    bg.Add("Text", "x80 y+4 w420", "1.  LiveChat'te soldaki menüden «Engage»e tıkla.`n2.  Sonra ⏱ «Sayacı başlat» › «Kurmadan başlat»a tekrar bas.`n3.  Sayaç başlayınca «Chats»e dönebilirsin; sayaç çalışmaya devam eder.")
     alt := bg.Add("Text", "x80 y+0 w1 h1")
     alt.GetPos(, &ay)
     by := ay + 18
@@ -472,7 +472,11 @@ PanoyaYaz(metin) {
     Sleep(100)
 }
 
-LiveChatSayacBaslat(*) {
+; Ayarlar'daki süre ve ses, sayfaya kodla birlikte gönderilir
+SayacAyarKodu() => "window.KS_SAYAC_AYAR={sinir:" AYAR.SayacSinir ",kirmizi:" AYAR.SayacKirmizi
+    . ",ton:'" AYAR.SayacTon "',seviye:" AYAR.SayacSeviye "};"
+
+SayacKonsolBaslat(*) {
     dosya := A_ScriptDir "\livechat\livechat_sayac_KOD.txt"
     if !FileExist(dosya) {
         Bildir("Sayaç kodu bulunamadı", "Şu dosya yok:`n" dosya, "hata", "LiveChat sayacı")
@@ -490,9 +494,7 @@ LiveChatSayacBaslat(*) {
         SayacEngageUyari()
         return
     }
-    ; Ayarlar'daki süreler sayfaya kodla birlikte gönderilir
-    kod := "window.KS_SAYAC_AYAR={sinir:" AYAR.SayacSinir ",kirmizi:" AYAR.SayacKirmizi
-        . ",ton:'" AYAR.SayacTon "',seviye:" AYAR.SayacSeviye "};`n" FileRead(dosya, "UTF-8")
+    kod := SayacAyarKodu() "`n" FileRead(dosya, "UTF-8")
     eskiPano := ClipboardAll()
     try {
         WinActivate("ahk_id " pencere)
@@ -537,8 +539,8 @@ SayacAyarSec() {
     AYAR.SayacTon := SayacSesTonlari()[AyarK["SayacTon"].Value][1]
     AYAR.SayacSeviye := AyarK["SayacSeviye"].Value
     AyarYaz("SayacSesTon", AYAR.SayacTon), AyarYaz("SayacSesSeviye", AYAR.SayacSeviye)
-    SB.SetText("  ⏱ Sayaç: " (kirmizi < sinir ? SayacSureYazi(kirmizi) "'de turuncu, " SayacSureYazi(kirmizi + 60) "'de kırmızı, " : "")
-        . SayacSureYazi(sinir) "'de süre doldu (⚠)  —  çalışan sayaca uygulamak için 'Sayacı başlat'a bas")
+    SB.SetText("  ⏱ Uyarı sesi: " SayacSureYazi(kirmizi) (kirmizi + 60 < sinir ? ", " SayacSureYazi(kirmizi + 60) : "")
+        . " ve " SayacSureYazi(sinir) " sonra  —  uzantıyı kurduysan bu ayarı uzantının simgesinden yap")
 }
 
 ; ---- uyarı sesi: ton seçenekleri  [anahtar, ad, [[frekans Hz, süre sn, gecikme ms], ...]] ----
