@@ -1,7 +1,7 @@
 ; Kısayol Yöneticisi - güncelleme listesi (program bunu okur)
 ; Her güncellemede surum numarasını büyüt (ör. 2026.12.24.2); ad = görünen genel sürüm (surum_adi.txt ile aynı)
-surum=2026.12.26.1
-ad=1.8
+surum=2026.12.26.2
+ad=1.9
 dosya=Kısayol.ahk
 dosya=kayıp öneri kelimeleri.txt
 dosya=kisayol.ico

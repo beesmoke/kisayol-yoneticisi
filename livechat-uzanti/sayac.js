@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      7.2
+// @version      7.3
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '7.2';
+  const SURUM = '7.3';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -48,7 +48,7 @@
   let kayit = {};
   try { kayit = JSON.parse(localStorage.getItem(ANAHTAR) || '{}'); } catch (e) { kayit = {}; }
   const kaydet = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(kayit)); } catch (e) {} };
-  const uyarildi = {};   // "ad|zaman|esik" -> true  (her uyarı bir kez)
+  const sonBakis = {};   // ad -> { zaman, gecen }: önceki turda kaç saniyeydi (uyarı eşiği o zamandan beri aşıldı mı)
 
   // ---- stil ----
   const stil = document.createElement('style');
@@ -249,7 +249,8 @@
       gorulen.add(satir);
       // ad: önce LiveChat'in isim alanı (privacy-masker), yoksa ilk anlamlı yazı (etiket / rozet / sayı değil)
       const uygun = y => { const t = metin(y); return t.length >= 2 && !ZAMAN_RE.test(t) && !/^\d+$/.test(t); };
-      const adEl = yapraklar(satir).find(y => uygun(y) && y.closest('.privacy-masker')) || yapraklar(satir).find(uygun);
+      // isim alanındaysa adı sadece rakam olan üye de kabul edilir
+      const adEl = yapraklar(satir).find(y => y.closest('.privacy-masker') && metin(y).length >= 2 && !ZAMAN_RE.test(metin(y))) || yapraklar(satir).find(uygun);
       if (adEl) sonuc.push({ ad: metin(adEl), adEl, satir, kimlik: satirKimligi(satir, sutun) });
     }
     // anahtar: sohbet numarası varsa o; yoksa ad (aynı addan ikinci satır "ad#2" olur, karışmasın)
@@ -330,7 +331,7 @@
   //   - listede yeni beliren isim  = yeni sohbet
   //   - kapanmış (Archived / left the chat) görülen bir isim yeniden açık satırda görünürse = tekrar bağlandı
   // Sayfa ilk açıldığında listede zaten olan sohbetler "yeni" sayılmaz (kayıtlı süreleri korunur).
-  let oncekiAdlar = new Set(), oncekiAdi = {};
+  let oncekiAdlar = new Set();
   let listeGoruldu = false;                    // sohbet listesi bu sayfada en az bir kez görüldü mü
   const kapananlar = new Set();                // sohbeti kapanmış görülen üyeler
   let gizliYazildi = false;
@@ -350,8 +351,6 @@
     if (!listeGizli) gizliYazildi = false;
     // her satırın açık / kapalı durumu; aynı isimden hem kapanmış hem yeni açık satır olabilir
     for (const r of liste) r.kapali = satirKapali(r.satir);
-    const adi = {};                                                     // anahtar -> üye adı
-    for (const r of liste) adi[r.anahtar] = r.ad;
     const acikAdlar = new Set(liste.filter(r => !r.kapali).map(r => r.anahtar));
     const kapaliAdlar = new Set(liste.filter(r => r.kapali && !acikAdlar.has(r.anahtar)).map(r => r.anahtar));
     const simdikiAdlar = new Set(liste.map(x => x.anahtar));
@@ -364,7 +363,7 @@
       kapananlar.add(ad);
       if (kayit[ad]) { delete kayit[ad]; degisti = true; }
       oyYenilensin(ad);
-      gecmisBitir(adi[ad]);                                             // sohbet bitti: metnini dosyaya yaz
+      gecmisBitir(ad);                                             // sohbet bitti: metnini dosyaya yaz
     }
     for (const ad of acikAdlar) {
       // listede yeni beliren sohbet. Sohbet numarasıyla tutulan ve kaydı süren bir sohbet "yeni" değildir
@@ -372,14 +371,13 @@
       const yeniBelirdi = listeGoruldu && !oncekiAdlar.has(ad) && !(ad.startsWith('id:') && kayit[ad] && !kapananlar.has(ad));
       const tekrarBaglandi = kapananlar.has(ad);                       // kapanmıştı, yine açık satırda
       if (yeniBelirdi || tekrarBaglandi) {
-        gecmisBitir(adi[ad]);                                           // aynı isimli eski sohbet kaldıysa önce onu kaydet
+        gecmisBitir(ad);                                           // aynı isimli eski sohbet kaldıysa önce onu kaydet
         kapananlar.delete(ad);
         olay(tekrarBaglandi ? 'tekrar bağlandı' : 'yeni sohbet', ad, kayit[ad] ? '(eski kayıt ' + Math.round((simdi - kayit[ad]) / 1000) + ' sn silindi)' : '');
         kayit[ad] = simdi;                                              // yeni sohbet: 0:00 / 0 dk'dan başla
-        for (const k in uyarildi) if (k.startsWith(ad + '|')) delete uyarildi[k];
         degisti = true;
-      } else if (!listeGoruldu && kayit[ad] && simdi - kayit[ad] > SINIR_SN * 1000) {
-        delete kayit[ad]; degisti = true;                               // sayfa açılışında çoktan dolmuş eski kayıt
+      } else if (!ad.startsWith('id:') && !listeGoruldu && kayit[ad] && simdi - kayit[ad] > SINIR_SN * 1000) {
+        delete kayit[ad]; degisti = true;                               // sayfa açılışında ada göre tutulmuş eski kayıt (başka bir sohbetten kalmış olabilir)
       }
     }
     if (degisti) kaydet();
@@ -388,10 +386,10 @@
     if (sutunVar && listeGoruldu && !listeGizli)                       // listeden tamamen kaybolan sohbet = bitti
       for (const ad of oncekiAdlar) if (!simdikiAdlar.has(ad)) {
         oyYenilensin(ad);
-        gecmisBitir(oncekiAdi[ad] || ad);
+        gecmisBitir(ad);
         olay('listeden kalktı', ad);
       }
-    if (!listeGizli && (sutunVar || simdikiAdlar.size > 0)) { oncekiAdlar = simdikiAdlar; oncekiAdi = adi; listeGoruldu = true; }
+    if (!listeGizli && (sutunVar || simdikiAdlar.size > 0)) { oncekiAdlar = simdikiAdlar; listeGoruldu = true; }
     const kartlar = [];                                                   // 🗂 kart paneli için
     for (const { anahtar: ad, adEl, satir, kapali } of liste) {
       let rozet = satir.querySelector('.ks-sayac');
@@ -448,16 +446,20 @@
       rozet.className = 'ks-sayac ' + sinif;
       rozet.textContent = yazi;
       kartlar.push({ anahtar: ad, ad: metin(adEl), adEl, satir, sinif, oran: Math.max(0, Math.min(100, oran)), dk, yakin, ucYakin, ikiyeKalan });
-      // uyarı sesleri (Ayarlar'da seçilen ses): turuncu olunca 1 kez, kırmızı olunca 1 kez,
-      // süre dolunca (⚠) 2 kez çalar — her biri bir kez
+      // uyarı sesleri (Ayarlar'da seçilen ses): ilk iki eşikte 1 kez, süre dolunca (⚠) 2 kez çalar.
+      // Tarayıcı arka plandaki sekmeyi yavaşlatıp eşiği atlatabilir: önceki turdan beri aşılan eşiğe bakılır
+      // (birden çoksa sadece sonuncusu). Sayfa yeni açıldıysa eskiden aşılmış eşikler için çalmaz.
+      const onceki = sonBakis[ad] && sonBakis[ad].zaman === zaman ? sonBakis[ad].gecen : sonBakis[ad] ? 0 : gecen - 3;
+      sonBakis[ad] = { zaman, gecen };
+      let calinacak = 0;
       for (const [esik, tekrar] of [[KIRMIZI_SN, 1], [KIRMIZI_SN + 60, 1], [SINIR_SN, 2]]) {
         if (esik !== SINIR_SN && esik >= SINIR_SN) continue;
-        const k = ad + '|' + zaman + '|' + esik;
-        if (gecen >= esik && gecen < esik + 3 && !uyarildi[k]) { uyarildi[k] = true; uyariCal(tekrar); }
+        if (gecen >= esik && onceki < esik) calinacak = tekrar;
       }
+      if (calinacak) uyariCal(calinacak);
     }
-    // 30 dakikadan eski kayıtları temizle (kapanmış sohbetler)
-    for (const ad in kayit) if (simdi - kayit[ad] > 30 * 60 * 1000) delete kayit[ad];
+    // listede artık olmayan (kapanmış) sohbetlerin 30 dakikadan eski kayıtlarını temizle; bekleyen sohbetinki durur
+    if (listeGoruldu) for (const ad in kayit) if (!oncekiAdlar.has(ad) && simdi - kayit[ad] > 30 * 60 * 1000) delete kayit[ad];
     try { kartSatirlari(kartlar, liste); } catch (e) { olay('kart hata', '', String(e)); }
   }
 
@@ -476,13 +478,25 @@
   // satırdaki son mesaj (ad, zaman ve bizim rozetlerimiz hariç en uzun yazı) ve onu KİMİN yazdığı.
   // LiveChat son mesajı temsilci (sen) yazdıysa yazının soluna küçük bir "cevap" oku (↰ simgesi) koyar;
   // üyenin mesajında bu ok yoktur. Ok yazının aynı satırında, solunda duran simgedir.
-  function satirMesaji(satir, ad) {
+  // sadece rakam ("500") ya da süre gibi ("5 dk") olan son mesaj: okunmamış sayısı ve satırın saatiyle karışmasın diye
+  // adın altındaki satırda, solda duran yazı aranır
+  function rakamMesaji(satir, ad, adEl) {
+    const ar = adEl.getBoundingClientRect(), en = satir.getBoundingClientRect().width;
+    const yap = yapraklar(satir).filter(y => y !== adEl && metin(y) !== ad);
+    const saatSayisi = yap.filter(y => ZAMAN_RE.test(metin(y))).length;
+    return yap.filter(y => /^\d+$/.test(metin(y)) || (saatSayisi > 1 && ZAMAN_RE.test(metin(y))))
+      .map(y => ({ y, r: y.getBoundingClientRect() }))
+      .filter(x => x.r.top >= ar.bottom - 4 && x.r.left - ar.left < en * 0.4)
+      .sort((a, b) => Math.abs(a.r.top - b.r.top) > 6 ? a.r.top - b.r.top : a.r.left - b.r.left).map(x => x.y)[0] || null;
+  }
+  function satirMesaji(satir, ad, adEl) {
     let en = '', enEl = null;
     for (const y of yapraklar(satir)) {
       const t = metin(y).replace(/^[↰↩︎\s]+/, '');
       if (!t || t === ad || ZAMAN_RE.test(t) || /^\d+$/.test(t)) continue;
       if (t.length > en.length) { en = t; enEl = y; }
     }
+    if (!enEl && adEl && (enEl = rakamMesaji(satir, ad, adEl))) en = metin(enEl);
     let ben = false;
     if (enEl) {
       if (/^\s*[↰↩]/.test(metin(enEl))) ben = true;
@@ -542,6 +556,18 @@
     }
   }
 
+  // kart tıklamayı alttaki satıra geçirdiği için sağ tık satırda dinlenir, yerin halka olup olmadığına bakılır
+  function halkaSagTik(e) {
+    const satir = e.currentTarget, halka = satir.querySelector(':scope > .ks-kart .ks-kart-halka'), rozet = satir.querySelector('.ks-sayac');
+    if (!halka || !rozet) return;
+    const r = halka.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    e.preventDefault(); e.stopPropagation();
+    delete kayit[rozet.dataset.ad];
+    kaydet();
+    guncelle();
+  }
+
   function kartiKaldir(satir) {
     if (satir.__ksGozcu) { satir.__ksGozcu.disconnect(); satir.__ksGozcu = null; }
     const k = satir.querySelector(':scope > .ks-kart');
@@ -561,6 +587,10 @@
       if (!el) {
         const konum = getComputedStyle(satir).position;
         satir.classList.add('ks-kartli');
+        if (!satir.__ksSagTik) {                                          // halkaya sağ tık: o sohbetin sayacını kaldır
+          satir.__ksSagTik = true;
+          satir.addEventListener('contextmenu', halkaSagTik, true);
+        }
         if (konum === 'static') satir.classList.add('ks-kart-rel');      // kart satırın içine otursun
         kartliSatirlar.add(satir);
         // satırı büyüt (LiveChat'in listesi izin veriyorsa); satırlar sabit konumluysa (absolute) dar kart kullanılır
@@ -607,7 +637,7 @@
         e.parentElement.classList.toggle('ks-bekle', i < 2 ? bekle : topBekle);
         e.parentElement.classList.toggle('ks-sifir', !(parseInt(degerler[i], 10) > 0));
       });
-      const sm = satirMesaji(satir, k.ad);
+      const sm = satirMesaji(satir, k.ad, k.adEl);
       const msj = el.querySelector('.ks-kart-msj');
       msj.classList.toggle('ks-bos', !sm.metin);
       msj.classList.toggle('ks-uye-msj', !sm.ben);
@@ -743,7 +773,7 @@
     return new Promise(coz => {
       const f = arsivCercevesi(oran);
       const bas = Date.now();
-      let yazildi = 0, son = null, ayni = 0, bitti = false;
+      let yazildi = 0, son = null, ayni = 0, bitti = false, onceki = null;
       const bitir = v => { if (bitti) return; bitti = true; clearInterval(zam); coz(v); };
       const zam = setInterval(() => {
         if (Date.now() - bas > 25000) return bitir(null);                    // olmadı: yavaş yola geç
@@ -754,6 +784,7 @@
         const kutu = aramaKutusu(d);
         if (!kutu) return;                                                     // sayfa henüz yükleniyor
         if (!yazildi) {
+          onceki = arsivSayisiOku(d);                                          // önceki aramanın sonucu
           // React'in fark etmesi için değer "yerel" ayarlayıcıyla yazılır + input olayı
           const ayar = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
           ayar.call(kutu, ad);
@@ -763,13 +794,15 @@
           yazildi = Date.now();
           return;
         }
-        if (kutu.value.trim().toLowerCase() !== ad.toLowerCase()) { yazildi = 0; return; }   // kutu sıfırlandı: yeniden yaz
+        if (kutu.value.trim().toLowerCase() !== ad.toLowerCase()) { yazildi = 0; son = null; ayni = 0; return; }   // kutu sıfırlandı: yeniden yaz
         if (Date.now() - yazildi < 800) return;                                // sonuçlar yenilensin
         let adresUyuyor = false;
         try { adresUyuyor = decodeURIComponent(w.location.search.replace(/\+/g, ' ')).toLowerCase().includes(ad.toLowerCase()); } catch (e) {}
         const deger = arsivSayisiOku(d);
         if (deger === null || deger > 400) { son = null; ayni = 0; if (Date.now() - yazildi > 15000) bitir(-1); return; }
         if (deger === son) ayni++; else { son = deger; ayni = 0; }
+        // sayı hâlâ önceki üyeninkiyle aynıysa sonuç henüz yenilenmemiş olabilir: 6 sn beklemeden kabul etme
+        if (deger === onceki && Date.now() - yazildi < 6000) return;
         if (ayni >= (adresUyuyor ? 2 : 4)) bitir(deger);                      // adres de aramayı gösteriyorsa daha çabuk
       }, 300);
     });
@@ -1042,6 +1075,9 @@
     return akisOnbellek;
   }
 
+  // açık sohbetin geçmiş kaydındaki anahtarı: listedeki satırın anahtarı; arşivde sohbet numarası
+  let gecmisSonSohbet = '';
+  const gecmisAnahtari = (liste, ad) => /^\/archives/.test(location.pathname) ? 'arsiv:' + (acikKimlik() || ad) : acikSatirAnahtari(liste);
   // açık sohbetin yeni mesajlarını kayda ekler
   function gecmisTopla() {
     const akis = sohbetAkisi();
@@ -1049,7 +1085,13 @@
     if (!ad) return;
     const yeni = gMesajlar(akis, adlar);
     if (!yeni.length) return;
-    const k = gecmis[ad] || (gecmis[ad] = { bas: Date.now(), mesajlar: [] });
+    // kayıt sohbete göre tutulur (aynı adlı iki üyenin mesajları karışmasın)
+    const liste = satirlar(), sohbet = gecmisAnahtari(liste, ad), satir = liste.find(r => r.anahtar === sohbet);
+    const gecis = sohbet !== gecmisSonSohbet;
+    gecmisSonSohbet = sohbet;
+    if (satir && satir.ad !== ad) return;                               // sohbet değişiyor: başlık henüz eski üyenin
+    if (gecis && liste.filter(r => r.ad === ad).length > 1) return;     // aynı ad: ekrandaki mesajlar henüz öbür sohbetin olabilir
+    const k = gecmis[sohbet] || (gecmis[sohbet] = { ad, bas: Date.now(), mesajlar: [] });
     const anahtar = m => m.kim + '|' + m.saat + '|' + m.yazi;
     const var_ = new Set(k.mesajlar.map(anahtar));
     let eklendi = false;
@@ -1063,11 +1105,11 @@
   }
 
   // sohbet bitti: metni dosya olarak indir (İndirilenler), kaydı sil
-  function gecmisBitir(ad) {
-    if (!gecmis[ad]) return;
-    if (gSohbetAdlari(sohbetAkisi()).uye === ad) gecmisTopla();   // son mesajları da al
-    const k = gecmis[ad];
-    delete gecmis[ad];
+  function gecmisBitir(sohbet) {
+    if (!gecmis[sohbet]) return;
+    if (gecmisSonSohbet === sohbet && gecmisAnahtari(satirlar(), gSohbetAdlari(sohbetAkisi()).uye) === sohbet) gecmisTopla();   // son mesajları da al
+    const k = gecmis[sohbet], ad = k.ad || sohbet;                       // eski sürümün kaydı ada göre tutuluyordu
+    delete gecmis[sohbet];
     gecmisKaydet();
     if (!k.mesajlar.length || !k.mesajlar.some(m => m.kim === 'ÜYE')) return;
     dosyaIndir('ks_gecmis_', ad, gMetneCevir(ad, k.mesajlar, k.bas));

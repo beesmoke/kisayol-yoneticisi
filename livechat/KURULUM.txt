@@ -9,7 +9,7 @@ Ne yapar?
      kırmızı : 2 dk ve sonrası (3 dakikaya son 25 saniyede yine geri sayar)
      4 dk    : kartın kenarı yanıp söner, sen yazana kadar böyle kalır
   Uyarı sesi son mesajından 2:00, 3:00 ve 4:00 sonra çalar (ilk süre ayarlanabilir).
-  Sağ tık       -> o sohbetin sayacı kalkar
+  Halkaya sağ tık -> o sohbetin sayacı kalkar
 
   İlk uyarı sesinin süresi ve sesin türü Kısayol Yöneticisi › Ayarlar › "LiveChat cevap sayacı"
   bölümünden değiştirilir; sayaç da oradaki "⏱ Sayacı başlat" düğmesiyle (ya da kısayol
