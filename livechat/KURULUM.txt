@@ -4,7 +4,7 @@ LIVECHAT CEVAP SÜRESİ SAYACI  -  kurulum
 Ne yapar?
   Bir sohbete mesaj gönderdiğin anda, soldaki "My chats" listesinde o sohbet bir karta dönüşür.
   Kartın sağ altındaki süre, son mesajından beri kaç dakika geçtiğini saatin dakikasına göre gösterir;
-  kartın altındaki çizgi 3 dakikaya doğru dolar.
+  kartın altındaki çizgi her dakika baştan dolar.
      yeşil   : 0 dk ve 1 dk
      turuncu : 2 dakikaya son 25 saniye, geri sayar
      kırmızı : 2 dk ve sonrası (3 dakikaya son 25 saniyede yine geri sayar)

@@ -2,6 +2,8 @@
 ; "# başlık" = yeni bölüm, "- " ile başlayan satırlar = yapılanlar
 
 # 26.12.2026
+- v1.11.1: sayaç kartının altındaki çizgi artık her dakika doluyor, yeni dakika başlayınca baştan başlıyor; son 25 saniyede dakikanın solundaki renkli kutu 25'ten 1'e geri sayıyor; … ve ✕ düğmeleri kartın kenarına taşmıyor, fare üstüne gelince büyümüyor (sayaç 8.5)
+- v1.11.1: tarayıcı uzantısı artık kendini güncelliyor: programı güncellemek yeter. Hazır olunca LiveChat'te sohbet listesinin altında «Sayaç güncellendi, F5'e bas» yazar. Bunun başlaması için SON BİR KEZ uzantıyı uzantılar sayfasında ↻ ile, sonra LiveChat'i F5 ile yenile
 - v1.11: sayaç kartında süre artık profil fotoğrafının yerinde değil: fotoğraf solda duruyor, süre sağ altta hep dakika olarak yazıyor («1 dk»), kartın altındaki çizgi 3 dakikaya doğru doluyor. Son 25 saniyede yanında «2 dk'ya 11 sn» çıkıyor (sayaç 8.1: uzantıyı ↻ ile, sonra LiveChat'i F5 ile yenile)
 - v1.10.1: sayaç kartında üyenin son mesajı artık mor konuşma balonunda ve kalın; senin mesajın petrol yeşili balonda ve başında «Sen:» yazıyor, ikisi karışmıyor; karttaki … ve ✕ düğmeleri fare üstünde olmasa da hep görünüyor; sayacın LiveChat'i dondurması düzeltildi; adı tek harf olan üyede («B») son mesajın ad sanılması ve sürenin sıfırlanmaması düzeltildi (sayaç 8.0: uzantıyı ↻ ile, sonra LiveChat'i F5 ile yenile)
 - v1.10: uyku modunda artık neyin izleneceği seçiliyor: «LiveChat», «LiveChat + PayPanel» ya da LiveChat kullanmayanlar için «Sadece PayPanel». Sadece PayPanel'de LiveChat'e hiç bakılmaz, yeni yatırım / çekim talebinde alarm çalar (Python ve Tesseract-OCR gerekir). Eski ayarın aynen korunur

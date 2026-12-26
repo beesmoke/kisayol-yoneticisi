@@ -21,6 +21,8 @@ Ayarlar
   Kısayol programındaki sayaç ayarları uzantıya geçmez.
 
 Sayaç güncellenince
-  Program güncellemesi bu klasördeki dosyaları da yeniler. Sonra uzantılar sayfasında uzantının
-  yenile (↻) düğmesine bas ve LiveChat'i yenile (F5).
+  Program güncellemesi bu klasördeki dosyaları da yeniler. Uzantı bunu yaklaşık yarım dakikada fark edip
+  kendini yeniler, ↻ düğmesine basmak gerekmez (sayaç 8.5 ve sonrası).
+  Soldaki sohbet listesinin altında "Sayaç güncellendi, F5'e bas" yazısı çıkar: uygun olunca F5'e bas.
+  Yazı çıkmazsa uzantılar sayfasında uzantının yenile (↻) düğmesine bas, sonra LiveChat'i yenile (F5).
   Tampermonkey kullanıyorsan programdan kodu yeniden kopyalayıp betiğe yapıştır.

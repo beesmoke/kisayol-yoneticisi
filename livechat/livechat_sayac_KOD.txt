@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      8.1
+// @version      8.5
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '8.1';
+  const SURUM = '8.5';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -96,6 +96,12 @@
        Kart satırın ÜSTÜNE oturur (tıklama alttaki satıra geçer, sohbet LiveChat'in kendi tıklamasıyla açılır).
        Karttaki yazılar CSS ile (content: attr()) çizilir: sayfada metin olarak görünmez, sayfa okumasına karışmaz. */
     .ks-kart-rel{position:relative!important}
+    /* uzantı yenilenince listenin en altında çıkan yazı */
+    .ks-guncel{position:fixed;z-index:50;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:8px;
+      background:#5d4a9c;color:#fff;font:600 13px/20px Inter,Segoe UI,Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none}
+    .ks-guncel span{flex:1;min-width:0}.ks-guncel span::after{content:attr(data-t)}
+    .ks-guncel button{pointer-events:auto;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;font-size:13px;cursor:pointer}
+    .ks-guncel button:hover{background:rgba(255,255,255,.18)}
     .ks-kart [data-t]::after{content:attr(data-t)}
     .ks-kart{position:absolute;inset:4px 6px;z-index:5;pointer-events:none;box-sizing:border-box;font-family:Inter,Segoe UI,Arial,sans-serif;color:#e4e7ec;
       font-variant-numeric:tabular-nums;background:#1e2229;border-radius:8px;padding:8px 12px;box-shadow:inset 0 0 0 1px #2c313b;
@@ -105,33 +111,30 @@
     .ks-kart.ks-dolu-k{animation:ksKartN 1.2s ease-in-out infinite}
     @keyframes ksKartN{50%{box-shadow:inset 0 0 0 1px #e5534b}}
     /* solda üyenin profil fotoğrafı (yoksa adının ilk harfi). Süre sağ altta: saatin dakikasına göre "N dk", 2 ve 3
-       dakikaya son 25 sn'de yanında "2 dk'ya 11 sn". Kartın altındaki çizgi 3 dakikaya doğru dolar.
+       dakikaya son 25 sn'de solunda renkli kutuda 25'ten 1'e geri sayım. Kartın altındaki çizgi her dakika baştan dolar.
        yeşil: 0-1 dk | turuncu: 2 dk'ya geri sayım | kırmızı: 2 dk ve sonrası */
     .ks-kart-foto{position:relative;width:46px;height:46px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;
       font-size:19px;font-weight:600;color:#fff;background:#4a6fb0}
     .ks-kart-foto::after{content:attr(data-h)}
     .ks-kart-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-    .ks-kart-sure{position:absolute;right:12px;bottom:11px;display:flex;align-items:baseline;gap:9px;line-height:18px;color:var(--s,#c9f2d8)}
+    .ks-kart-sure{position:absolute;right:12px;bottom:11px;display:flex;align-items:center;gap:9px;line-height:18px;color:var(--s,#c9f2d8)}
     .ks-kart-sure b{font-size:18px;font-weight:700}
-    .ks-kart-kalan{font-size:12.5px;font-weight:600}
+    .ks-kart-kalan{min-width:30px;box-sizing:border-box;padding:0 7px;border-radius:6px;text-align:center;font-size:15px;line-height:21px;font-weight:700;
+      color:var(--ky,#1b1206);background:var(--r,#e8973a);margin:-2px 0}
     .ks-kart-kalan.ks-bos{display:none}
     .ks-kart-cizgi{position:absolute;left:0;right:0;bottom:0;height:5px;background:#333a46}
     .ks-kart-cizgi i{display:block;height:100%;width:0;background:var(--r,#3fb56b)}
     .ks-kart-orta{flex:1 1 0;min-width:0}
     .ks-kart-ust{display:flex;align-items:center;gap:6px;min-width:0}
     .ks-kart-ad{flex:1;min-width:0;font-weight:600;font-size:14px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    /* kartın üstüne çıkarılan satır düğmeleri (✕ sohbeti kapat vb.): kart temasına uygun yuvarlak koyu düğme */
-    /* sadece satırın üstüne gelince (LiveChat de düğmeleri o zaman gösterir); görünürlüğüne biz karışmayız */
-    .ks-kartli:hover .ks-ust-dugme{background:#2a2f3a!important;color:#e6e8ec!important;border-radius:50%!important;
-      box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.12)!important;transition:background-color .15s,color .15s}
-    .ks-kartli:hover .ks-ust-dugme:hover{background:#ff3b30!important;color:#fff!important}
-    /* düğmelerin hep görünen resmi (… ve ✕): LiveChat gerçek düğmeyi ancak fare satıra gelince gösterir; o zaman
-       gerçeği bunun tam üstüne oturur ve tıklamayı o alır. Üst satırın sağı düğmelere ayrılır, etiketi örtmezler */
-    .ks-kart-dgm{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:50%;
-      background:#2a2f3a;color:#e6e8ec;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+    /* satır düğmeleri (… ve ✕): görünen, karttaki sabit yerli ve sabit boylu resimdir. LiveChat'in gerçek düğmesi
+       (fare satıra gelince çıkar) resmin tam üstüne kaydırılır ve görünmez durur: tıklamayı o alır, görünüm hiç oynamaz */
+    .ks-kartli .ks-ust-dugme{opacity:0!important;translate:var(--ks-kay,0px 0px)!important}
+    .ks-kart-dgm{position:absolute;top:8px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:50%;
+      background:#2a2f3a;color:#e6e8ec;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:background-color .15s,color .15s}
+    .ks-kart-dgm.ks-uzerinde{background:#434b5c;color:#fff}.ks-kart-dgm.ks-uzerinde.ks-carpi{background:#e5342b}
     .ks-kart .ks-kart-dgm svg{width:16px;height:16px}
     .ks-kart-ust{padding-right:var(--ks-dgm,0px)}
-    .ks-kart.ks-dgm-msj .ks-kart-msj{max-width:calc(100% - var(--ks-dgm,0px))}
     .ks-kart-oy{display:flex;gap:16px;margin-top:4px;font-size:12px;line-height:16px;color:#d5d9e0}
     .ks-kart-oy span{display:inline-flex;align-items:center;gap:5px}
     .ks-kart-oy em{font-style:normal;font-weight:600}
@@ -152,6 +155,7 @@
     .ks-kart.ks-dar{padding:2px 10px 6px;gap:10px}
     .ks-kart.ks-dar .ks-kart-foto{width:36px;height:36px;font-size:15px}
     .ks-kart.ks-dar .ks-kart-sure{right:10px;bottom:6px;line-height:15px}.ks-kart.ks-dar .ks-kart-sure b{font-size:14px}
+    .ks-kart.ks-dar .ks-kart-kalan{font-size:12px;line-height:16px;min-width:26px;padding:0 5px;margin:-1px 0}
     .ks-kart.ks-dar .ks-kart-cizgi{height:4px}
     /* liste çok darsa geri sayım yazısı oyların üstüne binmesin: çizgi ve renk zaten gösteriyor */
     .ks-kart.ks-ince .ks-kart-kalan{display:none}.ks-kart.ks-orta-en .ks-kart-oy{gap:9px}
@@ -522,8 +526,8 @@
       rozet.className = 'ks-sayac ' + sinif;
       rozet.textContent = yazi;
       kartlar.push({ anahtar: ad, ad: metin(adEl), adEl, satir, sinif, oran: Math.max(0, Math.min(100, oran)), dk, yakin, ucYakin, ikiyeKalan,
-        // kartın altındaki çizgi: son mesajından 3 dk'ya (kırmızı eşik, saatin dakikasına göre) kadar olan yolun yüzdesi
-        dolu: Math.max(0, Math.min(100, (simdi - zaman) / ((Math.floor(zaman / 60000) + 3) * 60000 - zaman) * 100)) });
+        // kartın altındaki çizgi her dakika baştan dolar; mesaj attığın ilk dakikada mesaj anından başlar
+        dolu: Math.max(0, Math.min(100, dk < 1 ? (simdi - zaman) / ((Math.floor(zaman / 60000) + 1) * 60000 - zaman) * 100 : (simdi % 60000) / 600)) });
       // uyarı sesleri (Ayarlar'da seçilen ses): ilk iki eşikte 1 kez, süre dolunca (⚠) 2 kez çalar.
       // Tarayıcı arka plandaki sekmeyi yavaşlatıp eşiği atlatabilir: önceki turdan beri aşılan eşiğe bakılır
       // (birden çoksa sadece sonuncusu). Sayfa yeni açıldıysa eskiden aşılmış eşikler için çalmaz.
@@ -619,56 +623,53 @@
   }
 
   // ---- düğmelerin hep görünen resmi ----
-  // Yerleri gerçek düğmelerden öğrenilir (karta göre sağdan / üstten uzaklık) ve hatırlanır; öğrenene kadar tahmini yer kullanılır.
-  const DGM_ANAHTAR = 'ksDugme_v1';
+  // Yerleri sabittir: sağ kenar kartın diğer yazılarıyla aynı hizada. Kaç düğme olduğu gerçeklerinden öğrenilir ve hatırlanır.
+  const DGM_ANAHTAR = 'ksDugme_v2', DGM_SAG = 12, DGM_UST = 8, DGM_BOY = 24, DGM_ARA = 6;
   const IK_UCNOKTA = '<svg viewBox="0 0 24 24"><path d="M6 10a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4z"/></svg>';
   const IK_CARPI = '<svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
-  const sayiMi = v => typeof v === 'number' && isFinite(v);
-  let dugmeYerleri = [{ sag: 8, ust: 8, en: 24, boy: 24 }, { sag: 38, ust: 8, en: 24, boy: 24 }];     // sağdan sola
-  try {
-    const d = JSON.parse(localStorage.getItem(DGM_ANAHTAR) || 'null');
-    if (Array.isArray(d) && d.length && d.length <= 4 && d.every(x => x && [x.sag, x.ust, x.en, x.boy].every(sayiMi))) dugmeYerleri = d;
-  } catch (e) {}
-  function dugmeYeriOgren(satir) {
+  let dugmeSayisi = 2, dugmeAdayi = 0;
+  try { const n = parseInt(localStorage.getItem(DGM_ANAHTAR), 10); if (n >= 1 && n <= 4) dugmeSayisi = n; } catch (e) {}
+  const dugmeSag = i => DGM_SAG + i * (DGM_BOY + DGM_ARA);                // i: sağdan kaçıncı
+  // gerçek düğmeleri karttaki resimlerin üstüne kaydırır
+  function dugmeleriOturt(satir) {
     const el = satir.querySelector(':scope > .ks-kart');
     if (!el) return;
-    const k = el.getBoundingClientRect();
-    if (!k.width) return;
-    const yer = [];
+    const k = el.getBoundingClientRect(), gercek = [];
     for (const d of satir.querySelectorAll('.ks-ust-dugme')) {
-      const r = d.getBoundingClientRect();
-      if (r.width < 12 || r.height < 12 || r.left < k.left + k.width / 2 || r.right > k.right + 8) continue;
-      const x = { sag: Math.round(k.right - r.right), ust: Math.round(r.top - k.top), en: Math.round(r.width), boy: Math.round(r.height) };
-      if (!yer.some(y => Math.abs(y.sag - x.sag) < 8)) yer.push(x);        // iç içe düğme bir kez sayılır
+      if (d.parentElement.closest('.ks-ust-dugme')) continue;               // iç içe düğmede dıştaki kaydırılır
+      const r = d.getBoundingClientRect(), kay = d.__ksKay || [0, 0];
+      if (r.width) gercek.push({ d, kay, x: r.left + r.width / 2 - kay[0], y: r.top + r.height / 2 - kay[1] });   // LiveChat'in koyduğu yer
     }
-    if (!yer.length || yer.length > 4) return;
-    yer.sort((a, b) => a.sag - b.sag);
-    if (yer.length < dugmeYerleri.length && satir.matches(':hover') === false) return;       // düğmelerin hepsi henüz gelmemiş olabilir
-    const yeni = JSON.stringify(yer);
-    if (yeni === JSON.stringify(dugmeYerleri)) return;
-    dugmeYerleri = yer;
-    try { localStorage.setItem(DGM_ANAHTAR, yeni); } catch (e) {}
-    for (const s of kartliSatirlar) dugmeResimleri(s.querySelector(':scope > .ks-kart'));
+    if (!gercek.length || !k.width) return;
+    gercek.sort((a, b) => b.x - a.x);
+    gercek.forEach((g, i) => {
+      g.d.__ksSira = i;
+      const x = k.right - dugmeSag(i) - DGM_BOY / 2 - g.x, y = k.top + DGM_UST + DGM_BOY / 2 - g.y;
+      if (Math.abs(x - g.kay[0]) < 0.6 && Math.abs(y - g.kay[1]) < 0.6) return;
+      g.d.__ksKay = [x, y];
+      g.d.style.setProperty('--ks-kay', x.toFixed(1) + 'px ' + y.toFixed(1) + 'px');
+    });
+    // düğme sayısı farklıysa (art arda iki kez aynı görülünce) resimler de o kadar olur
+    const n = Math.min(4, gercek.length);
+    if (n !== dugmeSayisi && n === dugmeAdayi && satir.matches(':hover')) {
+      dugmeSayisi = n;
+      try { localStorage.setItem(DGM_ANAHTAR, String(n)); } catch (e) {}
+      for (const s of kartliSatirlar) dugmeResimleri(s.querySelector(':scope > .ks-kart'));
+    }
+    dugmeAdayi = n;
   }
   function dugmeResimleri(el) {
-    if (!el) return;
-    const imza = JSON.stringify(dugmeYerleri);
-    if (el.__ksDgm !== imza) {
-      el.__ksDgm = imza;
-      el.querySelectorAll('.ks-kart-dgm').forEach(x => x.remove());
-      dugmeYerleri.forEach((y, i) => {
-        const d = document.createElement('div');
-        d.className = 'ks-kart-dgm';
-        d.innerHTML = i === 0 ? IK_CARPI : IK_UCNOKTA;                     // en sağdaki ✕, diğerleri …
-        Object.assign(d.style, { right: y.sag + 'px', top: y.ust + 'px', width: y.en + 'px', height: y.boy + 'px' });
-        el.appendChild(d);
-      });
-      const sol = Math.max(...dugmeYerleri.map(y => y.sag + y.en));
-      el.style.setProperty('--ks-dgm', Math.max(0, sol + 6 - parseFloat(getComputedStyle(el).paddingRight)) + 'px');
+    if (!el || el.__ksDgm === dugmeSayisi) return;
+    el.__ksDgm = dugmeSayisi;
+    el.querySelectorAll('.ks-kart-dgm').forEach(x => x.remove());
+    for (let i = 0; i < dugmeSayisi; i++) {
+      const d = document.createElement('div');
+      d.className = 'ks-kart-dgm' + (i ? '' : ' ks-carpi');
+      d.innerHTML = i ? IK_UCNOKTA : IK_CARPI;                              // en sağdaki ✕, diğerleri …
+      d.style.right = dugmeSag(i) + 'px';
+      el.appendChild(d);
     }
-    // düğmeler son mesajın hizasına da iniyorsa mesaj da düğmelerin solunda biter
-    const alt = el.getBoundingClientRect().top + Math.max(...dugmeYerleri.map(y => y.ust + y.boy));
-    el.classList.toggle('ks-dgm-msj', alt > el.querySelector('.ks-kart-msj').getBoundingClientRect().top + 1);
+    el.style.setProperty('--ks-dgm', dugmeSag(dugmeSayisi) - 12 + 'px');    // üst satırda düğmelere ayrılan yer
   }
 
   // satırın kendi düğmeleri (fareyle üstüne gelince çıkan ✕ "sohbeti kapat" gibi) kartın ÜSTÜNDE görünsün
@@ -678,20 +679,35 @@
         if (kayitlar.some(m => !m.target.closest(BIZIM) && [...m.addedNodes].some(n => n.nodeType === 1 && !n.matches(BIZIM)))) satirDugmeleri(satir);
       });
       satir.__ksGozcu.observe(satir, { childList: true, subtree: true });
-      satir.addEventListener('mouseenter', () => requestAnimationFrame(() => satirDugmeleri(satir)));
+      // düğme farenin altından kaldırılınca kendi "ayrıldı" olayı gelmeyebilir: vurgu kalmasın
+      satir.addEventListener('mouseleave', () => satir.querySelectorAll('.ks-kart-dgm.ks-uzerinde').forEach(x => x.classList.remove('ks-uzerinde')));
+      satir.addEventListener('mouseenter', () => {
+        requestAnimationFrame(() => satirDugmeleri(satir));
+        setTimeout(() => { if (satir.isConnected && satir.matches('.ks-kartli:hover')) satirDugmeleri(satir); }, 250);   // düğme kayarak geldiyse son yeri
+      });
     }
     let yeni = false;
     for (const d of satir.querySelectorAll('button, [role="button"], [aria-label]')) {
       if (d.__ksUstte || d.closest('.ks-kart, .ks-sayac, .ks-dk, .ks-oy')) continue;
       const r = d.getBoundingClientRect();
       if (!r.width || r.width > 64 || r.height > 64) continue;            // satırın tamamı (büyük tıklama alanı) değil, küçük düğmeler
+      const s = satir.getBoundingClientRect();
+      if (r.left < s.left + s.width / 2) continue;                          // düğmeler satırın sağında durur
       if (d.tagName !== 'BUTTON' && d.getAttribute('role') !== 'button' && !/close|kapat|archive|arşiv/i.test(d.getAttribute('aria-label') || '')) continue;
       d.__ksUstte = yeni = true;
       if (getComputedStyle(d).position === 'static') d.style.position = 'relative';
       d.style.zIndex = '7';
       d.classList.add('ks-ust-dugme');
+      const vurgula = acik => {
+        const resim = satir.querySelectorAll(':scope > .ks-kart > .ks-kart-dgm')[d.__ksSira];
+        if (resim) resim.classList.toggle('ks-uzerinde', acik);
+      };
+      d.addEventListener('mouseenter', () => vurgula(true));
+      d.addEventListener('mouseleave', () => vurgula(false));
     }
-    if (yeni || satir.matches(':hover')) dugmeYeriOgren(satir);
+    if (satir.matches(':hover')) {
+      dugmeleriOturt(satir);
+    } else if (yeni) dugmeleriOturt(satir);
   }
 
   // ---- kartın solundaki profil fotoğrafı: LiveChat'in satırdaki resmi / harfli dairesi karta aktarılır ----
@@ -789,23 +805,24 @@
       }
       const olcu = satir.getBoundingClientRect();
       el.classList.toggle('ks-dar', olcu.height < 86);
-      el.classList.toggle('ks-ince', olcu.width < 330);
+      el.classList.toggle('ks-ince', olcu.width < 295);
       el.classList.toggle('ks-orta-en', olcu.width < 365);
       const set = (sec, deger) => { const e = el.querySelector(sec); if (e.dataset.t !== deger) e.dataset.t = deger; };
-      // süre hep dakika olarak yazar; bir sonraki dakikaya son 25 sn'de yanında "2 dk'ya 18 sn" (dar listede "18 sn kaldı") görünür
+      // süre hep dakika olarak yazar; bir sonraki dakikaya son 25 sn'de solundaki renkli kutu geri sayar
       const geri = k.yakin || k.ucYakin, renk = k.dk >= 2 ? KART_RENK.kirmizi : k.yakin ? KART_RENK.turuncu : KART_RENK.yesil;
       // sadece değişen yazılır: aynı değeri yeniden yazmak bile bütün kartın stilini baştan hesaplatır
       const imza = renk + (geri || k.dk >= 2);
       if (el.__ksRenk !== imza) {
         el.__ksRenk = imza;
         el.style.setProperty('--r', renk);
+        el.style.setProperty('--ky', k.dk >= 2 ? '#fff' : '#1b1206');
         el.style.setProperty('--s', geri || k.dk >= 2 ? renk : '#c9f2d8');
       }
       const cizgi = el.querySelector('.ks-kart-cizgi i'), dolu = k.dolu.toFixed(1) + '%';
       if (cizgi.style.width !== dolu) cizgi.style.width = dolu;
       set('.ks-kart-sure b', k.dk + ' dk');
       el.querySelector('.ks-kart-kalan').classList.toggle('ks-bos', !geri);
-      set('.ks-kart-kalan', !geri ? '' : olcu.width < 360 ? k.ikiyeKalan + ' sn kaldı' : (k.dk + 1) + " dk'ya " + k.ikiyeKalan + ' sn');
+      set('.ks-kart-kalan', geri ? String(k.ikiyeKalan) : '');
       fotoCiz(el, satir, k);
       set('.ks-kart-ad', k.ad);
       satirDugmeleri(satir);
@@ -1494,10 +1511,31 @@
     if (hedef) listeGozcusu.observe(hedef, { childList: true, subtree: true, characterData: true });
   }
 
+  // ---- "Sayaç güncellendi" yazısı (sadece tarayıcı uzantısında) ----
+  // Uzantı kendini yenileyince ayar_gonder.js haber verir. Yazı sohbette değil, soldaki sohbet listesinin en altında,
+  // yalnız bu ekranda görünür. Sayfa kendiliğinden yenilenmez: o sırada mesaj yazılıyor olabilir.
+  let guncelYazi = null, guncelKapatildi = false;
+  function guncelYaziYerlestir() {
+    if (!guncelYazi) return;
+    const c = listeSutunu(), r = c && c.getBoundingClientRect();
+    if (!r || r.width < 120 || r.height < 60) { guncelYazi.style.display = 'none'; return; }      // liste ekranda yok
+    Object.assign(guncelYazi.style, { display: 'flex', left: r.left + 8 + 'px', width: r.width - 16 + 'px', bottom: Math.max(0, innerHeight - r.bottom) + 8 + 'px' });
+  }
+  document.addEventListener('ks-sayac-guncellendi', () => {
+    if (guncelYazi || guncelKapatildi || window.__ksSayacSahip !== BENIM) return;
+    guncelYazi = document.createElement('div');
+    guncelYazi.className = 'ks-guncel';
+    guncelYazi.innerHTML = '<span data-t="Sayaç güncellendi, F5\'e bas"></span><button type="button" aria-label="Yazıyı kapat">✕</button>';
+    guncelYazi.querySelector('button').addEventListener('click', () => { guncelYazi.remove(); guncelYazi = null; guncelKapatildi = true; });
+    document.body.appendChild(guncelYazi);
+    guncelYaziYerlestir();
+  });
+
   const zamanlayici = setInterval(() => {
-    if (window.__ksSayacSahip !== BENIM) { clearInterval(zamanlayici); listeGozcusu.disconnect(); return; }
+    if (window.__ksSayacSahip !== BENIM) { clearInterval(zamanlayici); listeGozcusu.disconnect(); if (guncelYazi) guncelYazi.remove(); return; }
     try { listeyiGozle(); } catch (e) {}
     guncelle();
+    try { guncelYaziYerlestir(); } catch (e) {}
     odakGeriAl();
     if (tur % 2 === 0) { try { oyAdOgren(satirlar().map(r => Object.assign(r, { kapali: satirKapali(r.satir) }))); } catch (e) {} }
     // sekme başlığına işaret: Kısayol programı sayacın (ve sürümünün) yüklü olduğunu buradan anlar

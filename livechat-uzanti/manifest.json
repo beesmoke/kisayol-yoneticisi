@@ -2,12 +2,13 @@
   "manifest_version": 3,
   "name": "LiveChat Cevap Sayacı (Kısayol)",
   "short_name": "LiveChat Sayacı",
-  "version": "8.1",
+  "version": "8.5",
   "description": "LiveChat sohbet listesinde her üyenin yanında son mesajından beri geçen süreyi gösterir, süre dolmadan sesle uyarır.",
   "minimum_chrome_version": "111",
   "icons": { "16": "simge/16.png", "32": "simge/32.png", "48": "simge/48.png", "128": "simge/128.png" },
   "action": { "default_title": "LiveChat sayacı ayarları", "default_popup": "ayarlar.html" },
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms"],
+  "background": { "service_worker": "arka.js" },
   "content_scripts": [
     {
       "matches": ["https://*.livechatinc.com/*", "https://*.livechat.com/*"],
