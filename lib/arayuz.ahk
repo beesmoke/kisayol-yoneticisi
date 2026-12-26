@@ -1323,14 +1323,11 @@ AdminSekmesiOlustur() {
     AyarK["UykuAlt"] := G.Add("Text", "x" LX " y" y " w488 h22", "")
     G.SetFont("s10 norm")
     y += 30
-    ; -- PayPanel: açıksa ikinci bir alan da (ekrandan, OCR) okunur; "yatırım" / "çekim" yazısı = alarm --
-    AyarK["U_PayAktif"] := G.Add("CheckBox", "x" LX " y" y " w488", "PayPanel açık — yatırım / çekim taleplerini de izle")
-    AyarK["U_PayAktif"].OnEvent("Click", (*) => (UykuAyarKaydet(), UykuOcrDuzenle()
-        , DllCall("RedrawWindow", "Ptr", G.Hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x485)
-        , SB.SetText(AyarK["U_PayAktif"].Value
-            ? (UykuPayHazir() ? "  💰 PayPanel de izlenecek" : "  💰 PayPanel de izlenecek — alanı uyku modunu başlatırken (ya da Ayarlar › «Ekrandan seç» ile) seçeceksin")
-            : "  PayPanel izlenmiyor")))
-    y += 32
+    ; -- ne izlensin: LiveChat (yeni sohbet), PayPanel (ekrandan, OCR: "yatırım" / "çekim" yazısı) ya da ikisi --
+    Etiket("Ne izlensin:", y)
+    AyarK["U_Izle"] := G.Add("DropDownList", "x" KX " y" y " w" 520 - KX, UykuIzleSecenekleri())
+    AyarK["U_Izle"].OnEvent("Change", UykuIzleSec)
+    y += 38
 
     ; -- araç sırası: [⚙ Ayarlar (aç/kapa)]  [Kontrol et]  [Nasıl çalışır?] --
     global UykuAyarBtn := G.Add("Button", "x" LX " y" y " w236 h30 Left", "")
@@ -1346,12 +1343,18 @@ AdminSekmesiOlustur() {
     ; -- okuma ve alarm (hepsi tek bölümde) --
     AltBaslik("Okuma ve alarm", y)
     y += 28
+    ; "Nasıl okusun" LiveChat içindir: sadece PayPanel izlenirken gizlenir, altındakiler yukarı kayar
+    yontemOnce := KontrolSeti()
     Etiket("Nasıl okusun:", y)
     AyarK["U_Yontem"] := G.Add("DropDownList", "x" KX " y" y " w" KW, ["Sayfadan oku (ekran okumadan)", "Ekran okuma (OCR)"])
     AyarK["U_Yontem"].OnEvent("Change", UykuYontemSec)
     b := G.Add("Button", "x" BX " y" y - 1 " w" BW " h28", "Sayfayı test et")
     b.OnEvent("Click", SohbetTesti)
     y += SATIR
+    global UykuLcHwnd := Map(), UykuLcBoy := SATIR
+    for c in YeniKontroller(yontemOnce)
+        UykuLcHwnd[c.Hwnd] := true
+    ortaOnce := KontrolSeti()
     Etiket("Okuma aralığı:", y)
     AyarK["U_Aralik"] := G.Add("Edit", "x" KX " y" y " w52 h26 Number Center")
     AyarK["U_Aralik"].OnEvent("Change", (*) => SetTimer(UykuAyarKaydet, -700))
@@ -1379,6 +1382,11 @@ AdminSekmesiOlustur() {
     y += SATIR
 
     ; -- okunacak alan: SADECE "Ekran okuma (OCR)" seçiliyken görünür --
+    global UykuOrtaKontrol := []
+    for c in YeniKontroller(ortaOnce) {
+        c.GetPos(, &cy)
+        UykuOrtaKontrol.Push([c, cy])
+    }
     ocrBas := y, ocrOnce := KontrolSeti()
     AltBaslik("Okunacak alan", y, "ekran okuma (OCR) için")
     y += 28
@@ -1396,7 +1404,7 @@ AdminSekmesiOlustur() {
         UykuOcrHwnd[c.Hwnd] := true
     altOnce := KontrolSeti()                     ; buradan sonrakiler OCR alanı gizlenince yukarı kayar
 
-    ; -- PayPanel alanı: SADECE yukarıdaki «PayPanel açık» kutusu işaretliyken görünür --
+    ; -- PayPanel alanı: SADECE «Ne izlensin»de PayPanel seçiliyken görünür --
     payBas := y, payOnce := KontrolSeti()
     AltBaslik("PayPanel alanı", y, "yatırım / çekim talebi")
     y += 28
@@ -2692,7 +2700,7 @@ UykuDurumYaz() {
     DetectHiddenWindows(true)
     alarm := WinExist("YENİ SOHBET! ahk_class TkTopLevel")
     if alarm
-        yazi := "🔔 ALARM!", rk := "C62828", aciklama := "Yeni sohbet var! Alarmda DEVAM ET (izleme sürer) ya da DURDUR'a bas."
+        yazi := "🔔 ALARM!", rk := "C62828", aciklama := (UykuSadecePay() ? "PayPanel'de talep var!" : "Yeni sohbet var!") " Alarmda DEVAM ET (izleme sürer) ya da DURDUR'a bas."
     else if acik
         yazi := "● AÇIK", rk := "2E7D32", aciklama := "⏱  Sonraki okuma:  " UykuKalan " sn   (her " UykuAyarOku().aralik " sn'de bir)"
     else if AYAR.Uyku && A_TickCount - UykuBaslamaZamani < 10000
@@ -2716,10 +2724,10 @@ UykuDurumYaz() {
 ; Ayarlar'daki büyük düğme ve tepsi menüsü: uyku modunu aç / kapat
 ; Uyku modu başlarken okunacak alanları seçtir:
 ;   Ekran okuma (OCR) seçiliyse önce LiveChat'teki «My chats» yazısı,
-;   PayPanel işaretliyse ardından PayPanel'deki talep alanı.
+;   PayPanel de izleniyorsa ardından PayPanel'deki talep alanı.
 UykuBaslamaAlanlari() {
     a := UykuAyarOku()
-    ocr := AYAR.UykuYontem = "ocr"
+    ocr := a.lc_aktif && AYAR.UykuYontem = "ocr"
     sira := 0
     if ocr {
         sira++
@@ -2820,7 +2828,7 @@ UykuDegistir() {
     } else if UykuBaslamaAlanlari() && UykuBaslat()
         AYAR.Uyku := true
     AyarYaz("UykuModu", AYAR.Uyku ? 1 : 0)
-    TrayTip(AYAR.Uyku ? "Uyku modu AÇIK – My chats izleniyor" : "Uyku modu kapalı", "Kısayol")
+    TrayTip(AYAR.Uyku ? "Uyku modu AÇIK – " (UykuSadecePay() ? "PayPanel" : "My chats") " izleniyor" : "Uyku modu kapalı", "Kısayol")
     UykuDurumYaz()
     SetTimer(UykuDurumYaz, -1500)
 }
@@ -2840,7 +2848,7 @@ UykuFormaYukle() {
     AyarK["U_Aralik"].Value := a.aralik
     NtfyListesiDoldur(a.ntfy)
     AyarK["U_NtfyAktif"].Value := a.ntfy_aktif ? 1 : 0
-    AyarK["U_PayAktif"].Value := a.pay_aktif ? 1 : 0
+    AyarK["U_Izle"].Choose(!a.pay_aktif ? 1 : a.lc_aktif ? 2 : 3)
     for k in ["px1", "py1", "px2", "py2"]
         AyarK["U_" k].Value := a.%k%
     AyarK["U_Seviye"].Choose(1)
@@ -2852,6 +2860,25 @@ UykuFormaYukle() {
             AyarK["U_Ses"].Choose(i)
     UykuYukleniyor := false
     UykuOcrDuzenle()
+}
+
+; "Ne izlensin" listesi: 1 = LiveChat, 2 = ikisi, 3 = sadece PayPanel
+UykuIzleSecenekleri() => ["LiveChat — yeni sohbetler", "LiveChat + PayPanel", "Sadece PayPanel — yatırım / çekim talepleri"]
+UykuPaySecili() => AyarK["U_Izle"].Value >= 2
+UykuLcSecili() => AyarK["U_Izle"].Value != 3
+
+UykuIzleSec(*) {
+    UykuAyarKaydet()
+    if !UykuLcSecili()                                ; OCR paketlerinin kurulu olduğu Python'u bir sonraki başlatmada yeniden ara
+        try IniDelete(AYAR_DOSYASI, "Ayar", "PythonYolu")
+    UykuOcrDuzenle()
+    UykuSonucGoster()
+    DllCall("RedrawWindow", "Ptr", G.Hwnd, "Ptr", 0, "Ptr", 0, "UInt", 0x485)
+    secim := AyarK["U_Izle"].Value
+    Log("BILGI", "Uyku modu ne izliyor: " AyarK["U_Izle"].Text)
+    SB.SetText(secim = 1 ? "  PayPanel izlenmiyor, sadece LiveChat izlenecek"
+        : (secim = 2 ? "  💰 PayPanel de izlenecek" : "  💰 Sadece PayPanel izlenecek, LiveChat'e bakılmayacak")
+          . (UykuPayHazir() ? "" : " — alanı uyku modunu başlatırken (ya da Ayarlar › «Ekrandan seç» ile) seçeceksin"))
 }
 
 ; okuma yöntemi değişti: sayfadan oku / ekran okuma (OCR)
@@ -2882,7 +2909,7 @@ UykuAyarKaydet() {
     if a.ntfy = NtfyKapali()
         a.ntfy := ""
     a.ntfy_aktif := AyarK["U_NtfyAktif"].Value = 1
-    a.pay_aktif := AyarK["U_PayAktif"].Value = 1
+    a.pay_aktif := UykuPaySecili(), a.lc_aktif := UykuLcSecili()
     for k in ["px1", "py1", "px2", "py2"]
         if IsNumber(AyarK["U_" k].Value)
             a.%k% := Integer(AyarK["U_" k].Value)
@@ -2926,8 +2953,9 @@ UykuPayAlanSec() {
 UykuOku() {
     UykuAyarKaydet()
     if UykuSimdiOku() {
-        AyarK["U_Sonuc"].Opt("c1565C0")
-        AyarK["U_Sonuc"].Value := "Okunuyor… (birkaç saniye)"
+        k := AyarK[UykuLcSecili() ? "U_Sonuc" : "U_PaySonuc"]
+        k.Opt("c1565C0")
+        k.Value := "Okunuyor… (birkaç saniye)"
     }
 }
 
@@ -2936,6 +2964,19 @@ UykuSonucGoster() {
     try UykuPaySonucGoster()
     if !IsSet(AyarK) || !IsObject(AyarK) || !AyarK.Has("U_Sonuc")
         return
+    if !UykuLcSecili() {                             ; sadece PayPanel: sonucu alttaki satırda
+        if sonDamga != "pay" {
+            sonDamga := "pay"
+            AyarK["U_Sonuc"].Opt("c808080")
+            AyarK["U_Sonuc"].Value := "LiveChat izlenmiyor (sadece PayPanel)"
+            AyarK["U_Zaman"].Value := AyarK["U_Metin"].Value := ""
+        }
+        return
+    }
+    if sonDamga = "pay" {
+        sonDamga := ""
+        AyarK["U_Sonuc"].Value := "Henüz okuma yapılmadı"
+    }
     d := UykuDurumOku()
     if !IsObject(d) || d.damga = sonDamga
         return
@@ -2955,7 +2996,7 @@ UykuPaySonucGoster() {
     static sonDamga := ""
     if !IsSet(AyarK) || !IsObject(AyarK) || !AyarK.Has("U_PaySonuc")
         return
-    if AyarK["U_PayAktif"].Value != 1 {
+    if !UykuPaySecili() {
         if AyarK["U_PaySonuc"].Value != ""
             AyarK["U_PaySonuc"].Value := ""
         sonDamga := ""
@@ -3487,9 +3528,10 @@ AdminGorunur(h) {
     if AdminSag.Has("kilit") && h = AdminSag["kilit"].Hwnd     ; "Kilitle" düğmesi artık yok (panel hep açık)
         return false
     if UykuAyarHwnd.Has(h)
-        return UykuAyarAcik && !(IsSet(UykuOcrHwnd) && UykuOcrHwnd.Has(h) && AYAR.UykuYontem != "ocr")
+        return UykuAyarAcik && !(IsSet(UykuOcrHwnd) && UykuOcrHwnd.Has(h) && !(AYAR.UykuYontem = "ocr" && UykuLcSecili()))
             && !(IsSet(UykuNtfyHwnd) && UykuNtfyHwnd.Has(h) && AyarK["U_NtfyAktif"].Value != 1)
-            && !(IsSet(UykuPayHwnd) && UykuPayHwnd.Has(h) && AyarK["U_PayAktif"].Value != 1)
+            && !(IsSet(UykuPayHwnd) && UykuPayHwnd.Has(h) && !UykuPaySecili())
+            && !(IsSet(UykuLcHwnd) && UykuLcHwnd.Has(h) && !UykuLcSecili())
     if BtkHwnd.Has(h)
         return AdminSorgu = 1 && SonucAlaniGorunur(BtkK, BtkResimDosya, h)
     if GuvHwnd.Has(h)
@@ -3628,18 +3670,24 @@ UykuAyarlariAcKapa(acik?) {
 UykuOcrDuzenle() {
     if !IsSet(UykuOcrHwnd) || !IsSet(UykuAltKontrol) || !IsSet(UykuNtfyHwnd)
         return
-    ocr := AYAR.UykuYontem = "ocr"
+    lc := UykuLcSecili()
+    ocr := lc && AYAR.UykuYontem = "ocr"
     ntfy := AyarK["U_NtfyAktif"].Value = 1
     sekmede := UykuAyarAcik && IsSet(AktifSekme) && AktifSekme = 3
     for hwnd in UykuOcrHwnd
         try GuiCtrlFromHwnd(hwnd).Visible := sekmede && ocr
     for hwnd in UykuNtfyHwnd
         try GuiCtrlFromHwnd(hwnd).Visible := sekmede && ntfy
-    pay := IsSet(UykuPayHwnd) && AyarK["U_PayAktif"].Value = 1
+    for hwnd in UykuLcHwnd
+        try GuiCtrlFromHwnd(hwnd).Visible := sekmede && lc
+    pay := IsSet(UykuPayHwnd) && UykuPaySecili()
     if IsSet(UykuPayHwnd)
         for hwnd in UykuPayHwnd
             try GuiCtrlFromHwnd(hwnd).Visible := sekmede && pay
-    kay := ocr ? 0 : UykuOcrBoy
+    kayLc := lc ? 0 : UykuLcBoy
+    for o in UykuOrtaKontrol
+        try o[1].Move(, o[2] - kayLc)
+    kay := (ocr ? 0 : UykuOcrBoy) + kayLc
     kay2 := ntfy ? 0 : UykuNtfyBoy
     kay3 := pay || !IsSet(UykuPayBoy) ? 0 : UykuPayBoy
     for o in UykuAltKontrol
@@ -3659,18 +3707,28 @@ WinGDuzelt() {
 
 ; ---------- ⓘ Uyku modu nasıl çalışır? ----------
 UykuYardim() {
+    if UykuSadecePay() {
+        YardimGoster("😴  Uyku modu nasıl çalışır?  (Sadece PayPanel)", [
+            ["Ne işe yarar?", "LiveChat kullanmayanlar içindir. Gece vardiyasında uyuyakalırsan, PayPanel'e yeni yatırım ya da çekim talebi düştüğünde seni uyandırır. LiveChat'e hiç bakılmaz, açık olması da gerekmez."]
+            , ["1.  İzler", "PayPanel'de seçtiğin alan belirlediğin aralıkla (ör. her 10 saniyede bir) ekrandan okunur (OCR). Sonraki okumaya kaç saniye kaldığını panelde görürsün."]
+            , ["2.  Alarm çalar", "Alanda yeni bir «yatırım» ya da «çekim» talebi görününce alarm penceresi açılır ve seçtiğin ses çalar. Program her talebi (üye adı + açılış saati) hatırlar, aynı talep için tekrar çalmaz. «Telefona bildirim gönder» açıksa her yeni talepte telefonuna da bildirim gider."]
+            , ["3.  Susturursun", "DEVAM ET (Enter): alarm susar, uyku modu açık kalır; yeni talep gelince yine çalar.`nDURDUR (Esc): alarm susar ve uyku modu kapanır."]
+            , ["İlk kurulum", "•  Python, Python paketleri (pillow, pytesseract) ve Tesseract-OCR gerekir; eksik varsa «Kontrol et» söyler.`n•  «▶ Uyku modunu başlat»a basınca PayPanel'de taleplerin göründüğü alanı seç. Ekran düzenin aynıysa sonraki sefer «Eskisini kullan» ile geçebilirsin.`n•  Alarm sesini «▶ Dene» ile dinle."]
+            , ["Dikkat", "•  PayPanel ekranda açık ve görünür kalmalı: seçtiğin alanın üstünü başka pencere kapatırsa ya da başka sekmeye geçersen talep görülemez ve alarm çalmaz.`n•  Ekran kilitlenmemeli / kapanmamalı, bilgisayar uykuya geçmemeli."]])
+        return
+    }
     ; anlatım, seçili okuma yöntemine göre (Sayfadan oku / Ekran okuma)
     ocr := AYAR.UykuYontem = "ocr"
     ortak1 := ["Ne işe yarar?", "Gece vardiyasında sohbet gelmezken uyuyakalırsan, yeni sohbet geldiği anda seni uyandırır."]
     alarm := ["2.  Alarm çalar", "Parantezdeki sayı 0'dan büyük olunca, yani «My chats (1)» gibi, ekranda kırmızı «YENİ SOHBET!» penceresi açılır ve seçtiğin alarm sesi çalar. «Telefona bildirim gönder» açıksa telefonuna da 30 saniyede bir bildirim gider."]
-    payBolum := ["PayPanel (isteğe bağlı)", "«PayPanel açık» işaretliyse, süre her bittiğinde LiveChat ile birlikte PayPanel'de seçtiğin alan da ekrandan okunur (OCR). Orada yeni bir «yatırım» ya da «çekim» talebi görünürse alarm çalar. Program her talebi (üye adı + açılış saati) hatırlar: sekme değiştirip dönünce aynı talepler için tekrar çalmaz, sadece yeni talep gelince çalar. Aynı üye sonra yeniden gelirse açılış saati farklı olduğu için yine çalar. PayPanel'i okumak için Tesseract-OCR kurulu olmalı (okuma yöntemi «Sayfadan oku» olsa bile)."]
+    payBolum := ["PayPanel (isteğe bağlı)", "«Ne izlensin»de «LiveChat + PayPanel» seçiliyse, süre her bittiğinde LiveChat ile birlikte PayPanel'de seçtiğin alan da ekrandan okunur (OCR). Orada yeni bir «yatırım» ya da «çekim» talebi görünürse alarm çalar. Program her talebi (üye adı + açılış saati) hatırlar: sekme değiştirip dönünce aynı talepler için tekrar çalmaz, sadece yeni talep gelince çalar. Aynı üye sonra yeniden gelirse açılış saati farklı olduğu için yine çalar. PayPanel'i okumak için Tesseract-OCR kurulu olmalı (okuma yöntemi «Sayfadan oku» olsa bile). LiveChat kullanmıyorsan «Sadece PayPanel»i seç."]
     sustur := ["3.  Susturursun", "DEVAM ET (Enter): alarm susar, uyku modu açık kalır. Sohbetin varken yeni sohbetler gelse de çalmaz; bütün sohbetler bitip (My chats (0)) yeni sohbet gelince yine çalar.`nDURDUR (Esc): alarm susar ve uyku modu kapanır; tekrar izletmek için «▶ Uyku modunu başlat»a bas."]
     if !ocr {
         bolumler := [ortak1
             , ["Seçili yöntem:  Sayfadan oku", "LiveChat'teki «My chats (0)» yazısını doğrudan sayfadan alır; ekran görüntüsü almaz, ek program (OCR) gerekmez. Okunacak alan (konum) ayarı gerekmez; daha önce ayarlandıysa, sayfadan okunamayan anlarda yedek olarak kullanılır."]
             , ["1.  İzler", "Program «My chats» sayısını seçtiğin aralıkla (ör. her 3 saniyede bir) sayfadan okur. Sonraki okumaya kaç saniye kaldığını panelde görürsün."]
             , alarm, sustur, payBolum
-            , ["Başlatırken", "PayPanel işaretliyse, «▶ Uyku modunu başlat»a basınca PayPanel'de taleplerin göründüğü alanı seçmen istenir. Ekran düzenin aynıysa «Eskisini kullan» ile geçebilirsin."]
+            , ["Başlatırken", "PayPanel de izleniyorsa, «▶ Uyku modunu başlat»a basınca PayPanel'de taleplerin göründüğü alanı seçmen istenir. Ekran düzenin aynıysa «Eskisini kullan» ile geçebilirsin."]
             , ["İlk kurulum", "•  LiveChat açıkken «Sayfayı test et»e bas: «My chats (0)» gibi bir sonuç çıkıyorsa hazırsın.`n•  Alarm sesini ve bilgisayar sesini seç, «▶ Dene» ile gerçekte nasıl çalacağını dinle.`n•  Telefon için: ntfy uygulamasını kur, kendi konu adına (ör. uykumodu1) abone ol, «Test gönder» ile dene."]
             , ["Dikkat", "•  LiveChat sekmesi kendi penceresinde SEÇİLİ olmalı (başka sekmeye geçme), pencere simge durumuna küçültülmemeli. Başka pencerelerin arkasında kalması sorun değil.`n•  Bilgisayarı uykuya alma.`n•  Bazı bilgisayarlarda sayfadan okuma çalışmayabilir; o zaman «Nasıl okusun»dan «Ekran okuma (OCR)»u seç."]]
     } else {
@@ -3678,7 +3736,7 @@ UykuYardim() {
             , ["Seçili yöntem:  Ekran okuma (OCR)", "Ekranda seçtiğin alanın görüntüsünü alıp içindeki «My chats (0)» yazısını okur. Sayfadan okumanın çalışmadığı bilgisayarlar içindir. Tesseract-OCR ve Python paketleri (pillow, pytesseract) gerekir; eksik varsa «Kontrol et» söyler."]
             , ["1.  İzler", "Program seçtiğin alanı belirlediğin aralıkla (ör. her 3 saniyede bir) okur. Sonraki okumaya kaç saniye kaldığını panelde görürsün."]
             , alarm, sustur, payBolum
-            , ["Başlatırken", "«▶ Uyku modunu başlat»a basınca önce LiveChat'teki «My chats» yazısının çevresini seçmen istenir; PayPanel işaretliyse ardından PayPanel alanını seçersin. Ekran düzenin aynıysa «Eskisini kullan» ile geçebilirsin."]
+            , ["Başlatırken", "«▶ Uyku modunu başlat»a basınca önce LiveChat'teki «My chats» yazısının çevresini seçmen istenir; PayPanel de izleniyorsa ardından PayPanel alanını seçersin. Ekran düzenin aynıysa «Eskisini kullan» ile geçebilirsin."]
             , ["İlk kurulum", "•  «Ekrandan seç»e bas, fareyle «My chats» yazısının çevresini çiz.`n•  «Şimdi oku»ya bas: «Son okuma»da «My chats (0)» yazıyorsa alan doğrudur.`n•  Alarm sesini ve bilgisayar sesini seç, «▶ Dene» ile dinle.`n•  Telefon için: ntfy uygulamasını kur, kendi konu adına abone ol, «Test gönder» ile dene."]
             , ["Dikkat", "•  «My chats» yazısının üstünü başka pencere kapatmamalı, ekran kilitlenmemeli / kapanmamalı.`n•  Ekran düzenin ya da pencerenin yeri değişirse alanı yeniden seç (uyku modunu her başlattığında da sorulur).`n•  Bilgisayarı uykuya alma."]]
     }
@@ -3702,6 +3760,14 @@ UykuBaslamaKontrol() {
             return
         }
         UykuGereksinimKontrol(true, bulunan[2])
+    } else if AYAR.Uyku && UykuSadecePay() && IsObject(d := UykuPayDurumOku()) && d.durum = "kurulum" {
+        ; sadece PayPanel izlenecekti ama ekran okuma (OCR) kurulu değil: açık görünüp sessiz kalmasın
+        Log("UYARI", "Uyku modu durduruldu: " d.mesaj)
+        UykuDurdur()
+        AYAR.Uyku := false
+        AyarYaz("UykuModu", 0)
+        UykuDurumYaz()
+        UykuGereksinimKontrol(true)
     }
 }
 
@@ -3744,8 +3810,8 @@ UykuPythonBul() {
             exe := w
         if ilkExe = ""
             ilkExe := exe
-        ; ekran okuma (OCR) seçiliyse paketlerin kurulu olduğu Python aranır; sayfadan okumada herhangi bir Python yeter
-        if AYAR.UykuYontem != "ocr" || (InStr(js, '"pillow": true') && InStr(js, '"pytesseract": true')) {
+        ; ekran okuma (OCR) gerekliyse paketlerin kurulu olduğu Python aranır; sayfadan okumada herhangi bir Python yeter
+        if !UykuOcrGerek() || (InStr(js, '"pillow": true') && InStr(js, '"pytesseract": true')) {
             IniWrite(exe, AYAR_DOSYASI, "Ayar", "PythonYolu")
             return [exe, js]
         }
@@ -3766,7 +3832,8 @@ UykuGereksinimKontrol(otomatik := false, hazir := "") {
     python := Oku("python"), pexe := Oku("exe")
     pil := Oku("pillow") = "true", pyt := Oku("pytesseract") = "true"
     tes := Oku("tesseract"), tur := Oku("tur") = "true"
-    ocr := AYAR.UykuYontem = "ocr"                    ; OCR parçaları sadece ekran okuma seçiliyse zorunlu
+    sadecePay := UykuSadecePay()
+    ocr := UykuOcrGerek()                             ; OCR parçaları ekran okuma seçiliyse ya da sadece PayPanel izleniyorsa zorunlu
     ocrTamam := pil && pyt && tes != ""
     eksik := s = "" || (ocr && !ocrTamam)
 
@@ -3776,7 +3843,7 @@ UykuGereksinimKontrol(otomatik := false, hazir := "") {
     b.Push([(s != "" ? "✔  Python " python : "✖  Python bulunamadı")
         , s != "" ? "Kurulu: " pexe
         : "python.org/downloads adresinden Python 3'ü indir. Kurulumun ilk ekranında «Add python.exe to PATH» kutusunu MUTLAKA işaretle. (Microsoft Store'daki sahte «python» kısayolu işe yaramaz.)"])
-    b.Push(["Okuma yöntemi:  " (ocr ? "Ekran okuma (OCR)" : "Sayfadan oku")
+    b.Push(["Okuma yöntemi:  " (sadecePay ? "Sadece PayPanel, ekran okuma (OCR)" : ocr ? "Ekran okuma (OCR)" : "Sayfadan oku")
         , ocr ? "Aşağıdaki OCR parçalarının hepsi gerekli." : "Sadece Python gerekli. Aşağıdaki OCR parçaları yalnızca «Ekran okuma (OCR)» seçersen gerekir."])
     if s != "" {
         b.Push([(pil && pyt ? "✔  Python paketleri (Pillow, pytesseract)" : (ocr ? "✖" : "–") "  Python paketleri eksik" (ocr ? "" : "  (OCR için)"))
@@ -3786,7 +3853,7 @@ UykuGereksinimKontrol(otomatik := false, hazir := "") {
             : "kurulum klasöründeki KURULUM.bat'ı çalıştır ya da «UB Mannheim Tesseract» kurulum dosyasını indir (github.com/UB-Mannheim/tesseract/wiki) ve varsayılan klasöre kur:  C:\Program Files\Tesseract-OCR"])
         if tes != ""
             b.Push([(tur ? "✔  Türkçe dil paketi" : "⚠  Türkçe dil paketi yok (zorunlu değil)")
-                , tur ? "Kurulu." : "Yoksa İngilizce okur, «My chats» için yeterli. İstersen Tesseract kurulumunda «Additional language data › Turkish» seç."])
+                , tur ? "Kurulu." : (sadecePay ? "Yoksa İngilizce okur; PayPanel'deki Türkçe yazılar için kurman iyi olur." : "Yoksa İngilizce okur, «My chats» için yeterli.") " İstersen Tesseract kurulumunda «Additional language data › Turkish» seç."])
     }
     if !eksik
         b.Push(["Her şey hazır", ocr ? "Uyku modu bu bilgisayarda ekran okuma ile çalışabilir. Sorun varsa Ayarlar'dan okunacak alanı kontrol et."

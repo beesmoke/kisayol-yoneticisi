@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveChat cevap süresi sayacı (Kısayol)
 // @namespace    kisayol-yoneticisi
-// @version      7.3
+// @version      8.0
 // @description  Her sohbette SON MESAJINDAN beri geçen süreyi (0:01 → 4:00) soldaki sohbet listesinde üyenin adının yanında gösterir. 2:00'da kırmızı olur.
 // @match        https://my.livechatinc.com/*
 // @match        https://*.livechatinc.com/*
@@ -30,7 +30,7 @@
   };
   const ayar = () => Object.assign({}, VARSAYILAN, window.KS_SAYAC_AYAR || {});
 
-  const SURUM = '7.3';
+  const SURUM = '8.0';
   if (window.__ksSayac) {                  // zaten çalışıyor: sadece yeni süreler geçerli olur
     if (window.__ksSayac !== SURUM)
       console.log('%c[Kısayol] Sayacın ESKİ sürümü çalışıyor. Yeni sürüm için LiveChat sayfasını yenile (F5), sonra ⏱ ile tekrar yükle.', 'color:#c62828;font-weight:bold');
@@ -122,16 +122,28 @@
     .ks-kartli:hover .ks-ust-dugme{background:#2a2f3a!important;color:#e6e8ec!important;border-radius:50%!important;
       box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.12)!important;transition:background-color .15s,color .15s}
     .ks-kartli:hover .ks-ust-dugme:hover{background:#ff3b30!important;color:#fff!important}
-    .ks-kart-oy{display:flex;gap:16px;margin-top:5px;font-size:12px;line-height:16px;color:#d5d9e0}
+    /* düğmelerin hep görünen resmi (… ve ✕): LiveChat gerçek düğmeyi ancak fare satıra gelince gösterir; o zaman
+       gerçeği bunun tam üstüne oturur ve tıklamayı o alır. Üst satırın sağı düğmelere ayrılır, etiketi örtmezler */
+    .ks-kart-dgm{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:50%;
+      background:#2a2f3a;color:#e6e8ec;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+    .ks-kart .ks-kart-dgm svg{width:16px;height:16px}
+    .ks-kart-ust{padding-right:var(--ks-dgm,0px)}
+    .ks-kart.ks-dgm-msj .ks-kart-msj{max-width:calc(100% - var(--ks-dgm,0px))}
+    .ks-kart-oy{display:flex;gap:16px;margin-top:4px;font-size:12px;line-height:16px;color:#d5d9e0}
     .ks-kart-oy span{display:inline-flex;align-items:center;gap:5px}
     .ks-kart-oy em{font-style:normal;font-weight:600}
     .ks-kart svg{width:12px;height:12px;fill:currentColor;flex:none}
     .ks-kart-oy .ks-sifir,.ks-kart-oy .ks-sifir svg{color:#949ba8}
     .ks-kart-oy .ks-bekle{opacity:.5}
-    /* son mesaj: üyeninki açık renk; seninki soluk ve başında cevap oku */
-    .ks-kart-msj{display:flex;align-items:center;gap:5px;min-width:0;font-size:12.5px;line-height:18px;color:#949ba8}
+    /* son mesaj konuşma balonunda: üyeninki mor ve kalın; seninki petrol yeşili, ince yazılı, başında cevap oku ve "Sen:" */
+    .ks-kart-msj{display:flex;align-items:center;gap:5px;min-width:0;margin-top:2px;font-size:12.5px;line-height:20px;
+      width:fit-content;max-width:100%;box-sizing:border-box;padding:0 9px;border-radius:10px 3px 10px 10px;background:#1f6f6b;color:#fff}
+    .ks-kart-msj::before{content:"Sen:";order:1;flex:none;font-weight:700;color:#a9e5dc}
+    .ks-kart-msj svg{color:#a9e5dc}
+    .ks-kart-msj .ks-msj-yazi{order:2}
     .ks-kart-msj.ks-bos{visibility:hidden}
-    .ks-kart-msj.ks-uye-msj{color:#d5d9e0}.ks-kart-msj.ks-uye-msj svg{display:none}
+    .ks-kart-msj.ks-uye-msj{border-radius:3px 10px 10px 10px;background:#5d4a9c;font-weight:600}
+    .ks-kart-msj.ks-uye-msj::before,.ks-kart-msj.ks-uye-msj svg{display:none}
     .ks-msj-yazi{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     /* satır büyütülemiyorsa (LiveChat satır yüksekliğini sabit tutuyorsa) dar kart: küçük halka, son mesaj yok */
     .ks-kart.ks-dar{padding:4px 10px;gap:10px}
@@ -141,16 +153,35 @@
   document.head.appendChild(stil);
 
   // ---- yardımcılar ----
-  const metin = el => (el && (el.innerText || el.textContent) || '').trim();
+  // Aynı tur içinde aynı satır / yazı defalarca okunur: sonuç o tur boyunca hatırlanır, tur bitince (mikro görev) silinir.
+  // Bizim rozet ve kartlarımız zaten okunmadığı için tur içinde yaptığımız değişiklikler bu sonuçları bozmaz.
+  let turYazi = new Map(), turYaprak = new Map(), turSutunYok = false, turTemizlenecek = false;
+  function turHatirla() {
+    if (turTemizlenecek) return;
+    turTemizlenecek = true;
+    queueMicrotask(() => { turYazi = new Map(); turYaprak = new Map(); turSutunYok = false; turTemizlenecek = false; });
+  }
+  const metin = el => {
+    const v = turYazi.get(el);
+    return v !== undefined ? v : (el && (el.innerText || el.textContent) || '').trim();
+  };
 
-  function yapraklar(kok) {           // içinde başka element olmayan, yazılı elementler
+  const BIZIM = '.ks-kart, .ks-sayac, .ks-dk, .ks-oy, .ks-ses';
+  const BIZIM_DEGIL = { acceptNode: n => n.matches(BIZIM) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT };
+  function yapraklar(kok) {           // içinde başka element olmayan, yazılı elementler (bizim rozetler ve içleri sayılmaz)
+    const hazir = turYaprak.get(kok);
+    if (hazir) return hazir;
     const sonuc = [];
-    const w = document.createTreeWalker(kok, NodeFilter.SHOW_ELEMENT);
+    if (kok.closest(BIZIM)) return sonuc;
+    turHatirla();
+    const w = document.createTreeWalker(kok, NodeFilter.SHOW_ELEMENT, BIZIM_DEGIL);
     let n;
     while ((n = w.nextNode())) {
-      if (n.closest && n.closest('.ks-sayac, .ks-dk, .ks-ses, .ks-oy, .ks-kart')) continue;     // bizim rozetler (ve içleri) sayılmaz
-      if (n.childElementCount === 0 && metin(n)) sonuc.push(n);
+      if (n.childElementCount !== 0) continue;
+      const t = metin(n);
+      if (t) { sonuc.push(n); turYazi.set(n, t); }
     }
+    turYaprak.set(kok, sonuc);
     return sonuc;
   }
 
@@ -164,13 +195,14 @@
   let sutunOnbellek = null, basOnbellek = null;     // liste sütunu + içindeki "My chats" başlığı
   function listeSutunu() {
     if (sutunOnbellek && sutunOnbellek.isConnected && sutunOnbellek.getBoundingClientRect().height > 0) return sutunOnbellek;
+    if (turSutunYok) return null;
     // "My chats (1)" yazısını taşıyan metin düğümü
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let n, bas = null;
     while ((n = w.nextNode())) {
       if (/^\s*(My chats|Sohbetlerim)\b/i.test(n.data) && n.parentElement.getBoundingClientRect().width > 0) { bas = n.parentElement; break; }
     }
-    if (!bas) return null;
+    if (!bas) { turHatirla(); turSutunYok = true; return null; }
     // yukarı çık: yüksek ama dar (sohbet listesi sütunu) olan ilk kutu.
     // Ortadaki sohbet akışını (mesaj balonlarını) İÇEREN kutuya asla çıkma: yoksa balonlara da sayaç eklenir
     const akis = gAkisBul();
@@ -219,6 +251,23 @@
   const satirSecili = satir => !!(satir.matches('[aria-selected="true"], [aria-current]:not([aria-current="false"]), [class*="selected"], [class*="active"]')
     || satir.querySelector('[aria-selected="true"], [aria-current]:not([aria-current="false"])'));
 
+  // Adı TEK harf olan üye ("B"): avatardaki harfle karışmasın diye ad en az 2 harfli aranır; böyle bir üyede ise
+  // yanlışlıkla son mesaj ad sanılıyordu. Tek harfli ad, mesajın hemen üstünde ve onunla aynı sol hizadadır
+  // (avatar harfi daha soldadır). uzunEl: 2+ harfli ilk yazı (yoksa son mesaj da çok kısadır)
+  function tekHarfAd(satir, uzunEl) {
+    const tek = yapraklar(satir).filter(y => metin(y).length === 1).map(y => ({ y, r: y.getBoundingClientRect() })).filter(x => x.r.width > 0);
+    if (!tek.length) return null;
+    if (uzunEl) {
+      const m = uzunEl.getBoundingClientRect();
+      const ust = tek.filter(x => x.r.bottom <= m.top + 4 && Math.abs(x.r.left - m.left) < 30);
+      return ust.length ? ust.sort((a, b) => b.r.left - a.r.left)[0].y : null;
+    }
+    const s = satir.getBoundingClientRect(), sol = tek.filter(x => x.r.left < s.left + s.width * 0.6);
+    if (!sol.length) return null;
+    const hiza = Math.max(...sol.map(x => x.r.left));
+    return sol.filter(x => x.r.left >= hiza - 30).sort((a, b) => a.r.top - b.r.top)[0].y;
+  }
+
   // listedeki sohbet satırları -> [{ad, adEl, satir, anahtar}]
   function satirlar() {
     const sutun = listeSutunu();
@@ -250,7 +299,8 @@
       // ad: önce LiveChat'in isim alanı (privacy-masker), yoksa ilk anlamlı yazı (etiket / rozet / sayı değil)
       const uygun = y => { const t = metin(y); return t.length >= 2 && !ZAMAN_RE.test(t) && !/^\d+$/.test(t); };
       // isim alanındaysa adı sadece rakam olan üye de kabul edilir
-      const adEl = yapraklar(satir).find(y => y.closest('.privacy-masker') && metin(y).length >= 2 && !ZAMAN_RE.test(metin(y))) || yapraklar(satir).find(uygun);
+      const uzunEl = yapraklar(satir).find(y => y.closest('.privacy-masker') && metin(y).length >= 2 && !ZAMAN_RE.test(metin(y))) || yapraklar(satir).find(uygun);
+      const adEl = tekHarfAd(satir, uzunEl) || uzunEl;
       if (adEl) sonuc.push({ ad: metin(adEl), adEl, satir, kimlik: satirKimligi(satir, sutun) });
     }
     // anahtar: sohbet numarası varsa o; yoksa ad (aynı addan ikinci satır "ad#2" olur, karışmasın)
@@ -293,7 +343,11 @@
     if (id && liste.some(r => r.kimlik === id)) return 'id:' + id;
     const ad = acikSohbet();
     const ayni = liste.filter(r => r.ad === ad);
-    const r = ayni.length > 1 ? (ayni.find(x => satirSecili(x.satir)) || ayni[0]) : ayni[0];
+    let r = ayni.length > 1 ? (ayni.find(x => satirSecili(x.satir)) || ayni[0]) : ayni[0];
+    if (!r) {                                                            // başlıktaki ad listedekine uymuyor: seçili görünen tek satır
+      const secili = liste.filter(x => satirSecili(x.satir));
+      if (secili.length === 1) r = secili[0];
+    }
     return r ? r.anahtar : ad;
   }
   function isaretle() {
@@ -335,6 +389,21 @@
   let listeGoruldu = false;                    // sohbet listesi bu sayfada en az bir kez görüldü mü
   const kapananlar = new Set();                // sohbeti kapanmış görülen üyeler
   let gizliYazildi = false;
+  // üye çıkınca LiveChat satırdaki saati kaldırır, satır artık sohbet satırı olarak bulunmaz: içinde kalan
+  // (donmuş) rozetler silinir. Satırda "Archived…" yazıyorsa sohbet kapanmış sayılır.
+  function rozetArtiklari(kartlar) {
+    for (const rozet of document.querySelectorAll('.ks-sayac, .ks-dk, .ks-oy')) {
+      if (kartlar.some(k => k.satir.contains(rozet))) continue;
+      const satir = [...kartliSatirlar].find(x => x.contains(rozet)), ad = rozet.dataset.ad;
+      if (ad && satir && satirKapali(satir)) {
+        olay('kapandı', ad);
+        kapananlar.add(ad);
+        delete kayit[ad];
+        kaydet();
+      }
+      rozet.remove();
+    }
+  }
   const GERI_SN = 25;                          // dakika dolmadan kaç saniye kala geri sayım başlar
   function guncelle() {
     const simdi = Date.now();
@@ -458,6 +527,7 @@
       }
       if (calinacak) uyariCal(calinacak);
     }
+    rozetArtiklari(kartlar);
     // listede artık olmayan (kapanmış) sohbetlerin 30 dakikadan eski kayıtlarını temizle; bekleyen sohbetinki durur
     if (listeGoruldu) for (const ad in kayit) if (!oncekiAdlar.has(ad) && simdi - kayit[ad] > 30 * 60 * 1000) delete kayit[ad];
     try { kartSatirlari(kartlar, liste); } catch (e) { olay('kart hata', '', String(e)); }
@@ -494,6 +564,7 @@
     for (const y of yapraklar(satir)) {
       const t = metin(y).replace(/^[↰↩︎\s]+/, '');
       if (!t || t === ad || ZAMAN_RE.test(t) || /^\d+$/.test(t)) continue;
+      if (t.length <= 2 && adEl && y.getBoundingClientRect().right <= adEl.getBoundingClientRect().left + 2) continue;   // avatardaki harf mesaj değildir
       if (t.length > en.length) { en = t; enEl = y; }
     }
     if (!enEl && adEl && (enEl = rakamMesaji(satir, ad, adEl))) en = metin(enEl);
@@ -538,22 +609,80 @@
     return { metin: en.length > 120 ? en.slice(0, 117) + '…' : en, ben };
   }
 
+  // ---- düğmelerin hep görünen resmi ----
+  // Yerleri gerçek düğmelerden öğrenilir (karta göre sağdan / üstten uzaklık) ve hatırlanır; öğrenene kadar tahmini yer kullanılır.
+  const DGM_ANAHTAR = 'ksDugme_v1';
+  const IK_UCNOKTA = '<svg viewBox="0 0 24 24"><path d="M6 10a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4z"/></svg>';
+  const IK_CARPI = '<svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
+  const sayiMi = v => typeof v === 'number' && isFinite(v);
+  let dugmeYerleri = [{ sag: 8, ust: 8, en: 24, boy: 24 }, { sag: 38, ust: 8, en: 24, boy: 24 }];     // sağdan sola
+  try {
+    const d = JSON.parse(localStorage.getItem(DGM_ANAHTAR) || 'null');
+    if (Array.isArray(d) && d.length && d.length <= 4 && d.every(x => x && [x.sag, x.ust, x.en, x.boy].every(sayiMi))) dugmeYerleri = d;
+  } catch (e) {}
+  function dugmeYeriOgren(satir) {
+    const el = satir.querySelector(':scope > .ks-kart');
+    if (!el) return;
+    const k = el.getBoundingClientRect();
+    if (!k.width) return;
+    const yer = [];
+    for (const d of satir.querySelectorAll('.ks-ust-dugme')) {
+      const r = d.getBoundingClientRect();
+      if (r.width < 12 || r.height < 12 || r.left < k.left + k.width / 2 || r.right > k.right + 8) continue;
+      const x = { sag: Math.round(k.right - r.right), ust: Math.round(r.top - k.top), en: Math.round(r.width), boy: Math.round(r.height) };
+      if (!yer.some(y => Math.abs(y.sag - x.sag) < 8)) yer.push(x);        // iç içe düğme bir kez sayılır
+    }
+    if (!yer.length || yer.length > 4) return;
+    yer.sort((a, b) => a.sag - b.sag);
+    if (yer.length < dugmeYerleri.length && satir.matches(':hover') === false) return;       // düğmelerin hepsi henüz gelmemiş olabilir
+    const yeni = JSON.stringify(yer);
+    if (yeni === JSON.stringify(dugmeYerleri)) return;
+    dugmeYerleri = yer;
+    try { localStorage.setItem(DGM_ANAHTAR, yeni); } catch (e) {}
+    for (const s of kartliSatirlar) dugmeResimleri(s.querySelector(':scope > .ks-kart'));
+  }
+  function dugmeResimleri(el) {
+    if (!el) return;
+    const imza = JSON.stringify(dugmeYerleri);
+    if (el.__ksDgm !== imza) {
+      el.__ksDgm = imza;
+      el.querySelectorAll('.ks-kart-dgm').forEach(x => x.remove());
+      dugmeYerleri.forEach((y, i) => {
+        const d = document.createElement('div');
+        d.className = 'ks-kart-dgm';
+        d.innerHTML = i === 0 ? IK_CARPI : IK_UCNOKTA;                     // en sağdaki ✕, diğerleri …
+        Object.assign(d.style, { right: y.sag + 'px', top: y.ust + 'px', width: y.en + 'px', height: y.boy + 'px' });
+        el.appendChild(d);
+      });
+      const sol = Math.max(...dugmeYerleri.map(y => y.sag + y.en));
+      el.style.setProperty('--ks-dgm', Math.max(0, sol + 6 - parseFloat(getComputedStyle(el).paddingRight)) + 'px');
+    }
+    // düğmeler son mesajın hizasına da iniyorsa mesaj da düğmelerin solunda biter
+    const alt = el.getBoundingClientRect().top + Math.max(...dugmeYerleri.map(y => y.ust + y.boy));
+    el.classList.toggle('ks-dgm-msj', alt > el.querySelector('.ks-kart-msj').getBoundingClientRect().top + 1);
+  }
+
   // satırın kendi düğmeleri (fareyle üstüne gelince çıkan ✕ "sohbeti kapat" gibi) kartın ÜSTÜNDE görünsün
   function satirDugmeleri(satir) {
     if (!satir.__ksGozcu) {
-      satir.__ksGozcu = new MutationObserver(() => satirDugmeleri(satir));
+      satir.__ksGozcu = new MutationObserver(kayitlar => {                 // kendi rozet / kart değişikliklerimiz sayılmaz
+        if (kayitlar.some(m => !m.target.closest(BIZIM) && [...m.addedNodes].some(n => n.nodeType === 1 && !n.matches(BIZIM)))) satirDugmeleri(satir);
+      });
       satir.__ksGozcu.observe(satir, { childList: true, subtree: true });
+      satir.addEventListener('mouseenter', () => requestAnimationFrame(() => satirDugmeleri(satir)));
     }
+    let yeni = false;
     for (const d of satir.querySelectorAll('button, [role="button"], [aria-label]')) {
       if (d.__ksUstte || d.closest('.ks-kart, .ks-sayac, .ks-dk, .ks-oy')) continue;
       const r = d.getBoundingClientRect();
       if (!r.width || r.width > 64 || r.height > 64) continue;            // satırın tamamı (büyük tıklama alanı) değil, küçük düğmeler
       if (d.tagName !== 'BUTTON' && d.getAttribute('role') !== 'button' && !/close|kapat|archive|arşiv/i.test(d.getAttribute('aria-label') || '')) continue;
-      d.__ksUstte = true;
+      d.__ksUstte = yeni = true;
       if (getComputedStyle(d).position === 'static') d.style.position = 'relative';
       d.style.zIndex = '7';
       d.classList.add('ks-ust-dugme');
     }
+    if (yeni || satir.matches(':hover')) dugmeYeriOgren(satir);
   }
 
   // kart tıklamayı alttaki satıra geçirdiği için sağ tık satırda dinlenir, yerin halka olup olmadığına bakılır
@@ -622,6 +751,7 @@
       dkEl.classList.toggle('ks-k-kirmizi', k.dk >= 2);
       set('.ks-kart-dk', k.dk + ' dk');
       satirDugmeleri(satir);
+      dugmeResimleri(el);
       if (!kullaniciAdlari[k.anahtar] && gorunenAdKullanici[k.ad]) {
         kullaniciAdlari[k.anahtar] = gorunenAdKullanici[k.ad];
         tahminiAd[k.anahtar] = true;
@@ -681,6 +811,11 @@
 
   // açık sohbetteki "Kullanıcı Adınız" (sohbetteki Pre-chat form ya da sağdaki Details)
   function acikKullaniciAdi() {
+    // önce ucuz bakış: sayfada böyle bir yazı hiç yoksa bütün sayfa okunmaz
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n, var_ = false;
+    while (!var_ && (n = w.nextNode())) var_ = /kullanıcı ad|user ?name/i.test(n.data);
+    if (!var_) return '';
     const yap = gYapraklar(document.body, 9000);
     for (let i = 0; i < yap.length - 1; i++) {
       if (!/^(kullanıcı ad[ıi]n[ıi]z|kullanıcı adı|username|user name)\s*:?$/i.test(gMetin(yap[i]))) continue;
@@ -716,12 +851,17 @@
   // arşiv sayfasındaki sonuç sayısı: "2 chats" -> 2, "sonuç yok" -> 0, bulunamazsa null
   function arsivSayisiOku(d) {
     let m;
-    // "2 chats" yazısı sayfada iki ayrı parça olabilir ("2" + " chats"): kutunun TAMAMININ yazısına bakılır
-    for (const el of d.querySelectorAll('div, span, p, small, label, h1, h2, h3, h4, h5, h6')) {
-      if (el.childElementCount > 4) continue;
-      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (t.length > 20) continue;
-      if ((m = /^(\d[\d.,]*) ?chats?$/i.exec(t))) return parseInt(m[1].replace(/[.,]/g, ''), 10);
+    // "2 chats" yazısı sayfada iki ayrı parça olabilir ("2" + " chats"): "chats" geçen yazıdan yukarı çıkılıp
+    // kutunun TAMAMININ yazısına bakılır
+    const w = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      if (n.data.length > 40 || !/chats?\s*$/i.test(n.data)) continue;
+      for (let el = n.parentElement, i = 0; el && i < 4; i++, el = el.parentElement) {
+        const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t.length > 20) break;
+        if ((m = /^(\d[\d.,]*) ?chats?$/i.exec(t))) return parseInt(m[1].replace(/[.,]/g, ''), 10);
+      }
     }
     const tum = (d.body.innerText || '').slice(0, 4000);
     if (/\bno (chats|results|archives|conversations)\b|nothing (was )?found|no matching|couldn.?t find|0 results|bulunamad/i.test(tum)) return 0;
@@ -751,9 +891,18 @@
       w.HTMLElement.prototype.focus = function () {};
     } catch (e) {}
   }
+  // iş yokken gizli sayfalar çizilmez (display:none): açık kalırlar ama tarayıcıyı ve LiveChat'i yormazlar
+  let uyutZamani = null;
+  function arsivUyut(ms) {
+    clearTimeout(uyutZamani);
+    uyutZamani = setTimeout(() => {
+      if (oyCalisiyor || oyKuyruk.length) return;                          // iş bitince yeniden kurulur
+      for (const o in arsivCerceveleri) arsivCerceveleri[o].style.display = 'none';
+    }, ms);
+  }
   function arsivCercevesi(oran) {
     let f = arsivCerceveleri[oran];
-    if (f && f.isConnected) return f;
+    if (f && f.isConnected) { f.style.display = ''; return f; }
     f = document.createElement('iframe');
     f.setAttribute('aria-hidden', 'true');
     f.tabIndex = -1;
@@ -799,7 +948,7 @@
         let adresUyuyor = false;
         try { adresUyuyor = decodeURIComponent(w.location.search.replace(/\+/g, ' ')).toLowerCase().includes(ad.toLowerCase()); } catch (e) {}
         const deger = arsivSayisiOku(d);
-        if (deger === null || deger > 400) { son = null; ayni = 0; if (Date.now() - yazildi > 15000) bitir(-1); return; }
+        if (deger === null || deger > 400) { son = null; ayni = 0; if (Date.now() - yazildi > 15000) bitir(adresUyuyor ? -2 : -1); return; }
         if (deger === son) ayni++; else { son = deger; ayni = 0; }
         // sayı hâlâ önceki üyeninkiyle aynıysa sonuç henüz yenilenmemiş olabilir: 6 sn beklemeden kabul etme
         if (deger === onceki && Date.now() - yazildi < 6000) return;
@@ -857,16 +1006,19 @@
       // gösterilir, toplam sayı gelince ayrıca eklenir (birbirini beklemez)
       const topSoz = (async () => {
         let top = await oySayisiHizli(ad, '');
-        if (top === null || top < 0) {
+        if (top === null || top === -1) {
           const t2 = await oySayisiAl(ad, '');
           if (t2 !== null && (top === null || t2 >= 0)) top = t2;
         }
         return top;
       })();
       let [iyi, kotu] = await Promise.all([oySayisiHizli(ad, 'rated_good'), oySayisiHizli(ad, 'rated_bad')]);
-      if (iyi === null || kotu === null || iyi < 0 || kotu < 0) {             // hızlı yol olmadıysa sayfayı adresle yükle
+      // hızlı yol olmadıysa sayfa adresle yüklenir. -2 = arama uygulandı ama sonuç yazısı yok: baştan yüklemek de
+      // aynı sonucu verir ve LiveChat'i dondurur, yapılmaz. Sayfalar birlikte değil sırayla yüklenir
+      if ([iyi, kotu].some(v => v === null || v === -1)) {
         olay('oy', ad, 'hızlı yol sonuç vermedi, sayfa yeniden yükleniyor');
-        [iyi, kotu] = await Promise.all([oySayisiAl(ad, 'rated_good'), oySayisiAl(ad, 'rated_bad')]);
+        if (iyi === null || iyi === -1) iyi = await oySayisiAl(ad, 'rated_good');
+        if (kotu === null || kotu === -1) kotu = await oySayisiAl(ad, 'rated_bad');
       }
       const eskiTop = oylar[ad] ? oylar[ad].top : undefined;
       if (iyi === null || kotu === null) oylar[ad] = { hata: true, zaman: Date.now() };
@@ -890,6 +1042,7 @@
     if (oylar[ad].hata) console.log('%c[Kısayol] Oy geçmişi alınamadı: ' + ad + ' (arşiv sayfası arka planda açılamadı)', 'color:#c62828');
     oyKaydet();
     oyCalisiyor = false;
+    arsivUyut(5000);
     setTimeout(oyIsle, 300);
   }
 
@@ -1067,11 +1220,13 @@
     return satir.join('\n');
   }
 
-  let akisOnbellek = null, akisZaman = 0;
+  let akisOnbellek = null, akisZaman = 0, akisYol = '';
   function sohbetAkisi() {
+    // açık sohbet yoksa bütün sayfa her seferinde baştan taranmasın: 3 sn'de bir (ya da sohbet değişince) bakılır
+    if (!akisOnbellek && Date.now() - akisZaman < 3000 && akisYol === location.pathname) return null;
     if (akisOnbellek && akisOnbellek.isConnected && Date.now() - akisZaman < 15000 && akisOnbellek.getBoundingClientRect().height > 0)
       return akisOnbellek;
-    akisOnbellek = gAkisBul(); akisZaman = Date.now();
+    akisOnbellek = gAkisBul(); akisZaman = Date.now(); akisYol = location.pathname;
     return akisOnbellek;
   }
 
@@ -1220,24 +1375,29 @@
   }
   window.addEventListener('focusin', odakGeriAl, true);
   // arşiv sayfalarını önceden hazırla (üye gelince beklenmesin)
-  setTimeout(() => { try { arsivCercevesi('rated_good'); arsivCercevesi('rated_bad'); arsivCercevesi(''); } catch (e) {} }, 4000);
+  // (üçü birden açılınca LiveChat donuyordu: aralıklı açılır, işleri bitince uyutulur)
+  ['rated_good', 'rated_bad', ''].forEach((oran, i) => setTimeout(() => {
+    if (window.__ksSayacSahip !== BENIM) return;
+    try { if (!arsivCerceveleri[oran]) arsivCercevesi(oran); arsivUyut(15000); } catch (e) {}
+  }, 4000 + i * 5000));
   // ANINDA güncelleme: sohbet listesinde bir şey değişince (yeni sohbet geldi, «My chats» açıldı / kapandı,
   // satırlar yeniden çizildi) 1 saniyelik turu beklemeden hemen güncellenir. Bizim kendi rozet / kart
   // değişikliklerimiz sayılmaz (yoksa kendi kendini tetikler).
   let hizliBekliyor = false, gozlenenSutun = null;
-  const BIZIM = '.ks-kart, .ks-sayac, .ks-dk, .ks-oy, .ks-ses';
-  let sonYavas = 0;
+  let sonYavas = 0, sonHizli = 0;
   function hizliGuncelle(yavas) {
     if (hizliBekliyor) return;
     // liste sütunu henüz bulunmadıysa / yeniden çizildiyse sayfadaki her değişiklikte değil, en fazla 0,4 sn'de bir
     if (yavas) { if (Date.now() - sonYavas < 400) return; sonYavas = Date.now(); }
     hizliBekliyor = true;
+    // art arda gelen değişiklikler birleştirilir: iki hızlı güncelleme arasında en az 0,3 sn
     setTimeout(() => {
       hizliBekliyor = false;
+      sonHizli = Date.now();
       if (window.__ksSayacSahip !== BENIM) return;
       try { guncelle(); } catch (e) {}
       try { oyAdOgren(satirlar().map(r => Object.assign(r, { kapali: satirKapali(r.satir) }))); } catch (e) {}
-    }, 80);
+    }, Math.max(80, 300 - (Date.now() - sonHizli)));
   }
   const listeGozcusu = new MutationObserver(kayitlar => {
     const sutun = sutunOnbellek;
@@ -1245,7 +1405,8 @@
     for (const m of kayitlar) {
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (!t) continue;
-      if (sutunGecerli && !sutun.contains(t) && !t.contains(sutun)) continue;   // liste dışındaki değişiklikler (sohbet akışı vb.)
+      // liste dışındaki değişiklikler (sohbet akışı, ipucu balonları, açılır pencereler…) sayılmaz
+      if (sutunGecerli && !sutun.contains(t)) continue;
       if (t.closest && t.closest(BIZIM)) continue;
       if (m.type === 'childList') {
         const dugumler = [...m.addedNodes, ...m.removedNodes];

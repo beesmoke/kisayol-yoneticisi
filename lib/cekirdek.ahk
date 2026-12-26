@@ -837,6 +837,7 @@ UykuBaslat(*) {
         return true
     try FileDelete(UYKU_KLASORU "\dur.txt")
     try FileDelete(UYKU_KLASORU "\susturuldu.txt")
+    try FileDelete(UYKU_KLASORU "\pay_durum.json")    ; önceki oturumun sonucu yeni sanılmasın
     if !PythonCalistir("--arkaplan")
         return false
     UykuBaslamaZamani := A_TickCount
@@ -975,7 +976,9 @@ UykuTetikle() {
     if UykuPayHazir(a)                                ; PayPanel: her turda ekrandan (OCR) okunur
         bolgeler.Push([a.px1, a.py1, a.px2, a.py2])
     istek := ""                                       ; oku.txt: "" = LiveChat alanını da OCR ile oku
-    if AYAR.UykuYontem = "sayfa" {
+    if !a.lc_aktif                                    ; sadece PayPanel: LiveChat'e hiç bakılmaz
+        istek := "paypanel"
+    else if AYAR.UykuYontem = "sayfa" {
         ; ekranı okumadan: LiveChat sayfasındaki "My chats (N)" yazısını al, sayıyı Python'a (alarm) ilet
         n := MyChatsOku(&neden)
         if n >= 0 {
@@ -1031,7 +1034,13 @@ UykuTetikle() {
     }
 }
 
-; PayPanel izleniyor mu (kutu işaretli ve alan seçilmiş)
+; LiveChat kullanmayanlar için: sadece PayPanel mi izleniyor
+UykuSadecePay() => !UykuAyarOku().lc_aktif
+
+; ekran okuma (OCR) parçaları zorunlu mu: LiveChat ekrandan okunuyorsa ya da sadece PayPanel izleniyorsa
+UykuOcrGerek() => AYAR.UykuYontem = "ocr" || UykuSadecePay()
+
+; PayPanel izleniyor mu (seçili ve alanı belirlenmiş)
 UykuPayHazir(a := "") {
     if !IsObject(a)
         a := UykuAyarOku()
@@ -1055,7 +1064,7 @@ UykuOcrHazir() {
 
 UykuSimdiOku() {
     global UykuKalan
-    if AYAR.UykuYontem = "sayfa" && !UykuCalisiyor() {
+    if AYAR.UykuYontem = "sayfa" && !UykuSadecePay() && !UykuCalisiyor() {
         SohbetTesti()                                 ; izleme kapalıyken: sadece sayfadan oku, sonucu göster
         return false
     }
@@ -1090,7 +1099,7 @@ UykuHazirBekle(basla := false) {
 ; ---------- uyuma_ayar.json (Python ile ortak) ----------
 UykuAyarOku() {
     a := {x1: 0, y1: 0, x2: 400, y2: 100, aralik: 10, konumlar: Map(), secili: "", ntfy: "", ntfy_aktif: true, alarm_sesi: "bip", ses_seviye: 0
-        , pay_aktif: false, px1: 0, py1: 0, px2: 0, py2: 0}
+        , pay_aktif: false, lc_aktif: true, px1: 0, py1: 0, px2: 0, py2: 0}
     f := UYKU_KLASORU "\uyuma_ayar.json"
     if !FileExist(f)
         return a
@@ -1106,6 +1115,10 @@ UykuAyarOku() {
         a.ntfy_aktif := (m[1] = "true" || m[1] = "1")
     if RegExMatch(s, '"pay_aktif"\s*:\s*(true|false|1|0)', &m)
         a.pay_aktif := (m[1] = "true" || m[1] = "1")
+    if RegExMatch(s, '"lc_aktif"\s*:\s*(true|false|1|0)', &m)
+        a.lc_aktif := (m[1] = "true" || m[1] = "1")
+    if !a.pay_aktif                              ; ikisi birden kapalı olamaz: PayPanel izlenmiyorsa LiveChat izlenir
+        a.lc_aktif := true
     if RegExMatch(s, '"alarm_sesi"\s*:\s*"([^"]*)"', &m)
         a.alarm_sesi := m[1]
     if RegExMatch(s, '"ses_seviye"\s*:\s*(\d+)', &m)
@@ -1128,7 +1141,7 @@ UykuAyarYaz(a) {
     for ad, k in a.konumlar
         s .= (i++ ? "," : "") '`n    "' JsonKod(ad) '": [' k[1] ', ' k[2] ', ' k[3] ', ' k[4] ']'
     s .= (i ? "`n  " : "") '},`n  "secili": "' JsonKod(a.secili) '",`n  "ntfy": "' JsonKod(a.ntfy) '",`n  "ntfy_aktif": ' (a.ntfy_aktif ? "true" : "false") ',`n  "alarm_sesi": "' a.alarm_sesi '",`n  "ses_seviye": ' a.ses_seviye
-      . ',`n  "pay_aktif": ' (a.pay_aktif ? "true" : "false") ',`n  "px1": ' a.px1 ',`n  "py1": ' a.py1 ',`n  "px2": ' a.px2 ',`n  "py2": ' a.py2 '`n}`n'
+      . ',`n  "pay_aktif": ' (a.pay_aktif ? "true" : "false") ',`n  "lc_aktif": ' (a.lc_aktif ? "true" : "false") ',`n  "px1": ' a.px1 ',`n  "py1": ' a.py1 ',`n  "px2": ' a.px2 ',`n  "py2": ' a.py2 '`n}`n'
     try {
         f := FileOpen(UYKU_KLASORU "\uyuma_ayar.json", "w", "UTF-8-RAW")   ; BOM'suz (Python için)
         f.Write(s)

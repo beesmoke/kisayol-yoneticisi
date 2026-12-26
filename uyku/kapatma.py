@@ -223,6 +223,10 @@ class Alarm:
     SOLUK = "#9aa0ad"
     KIRMIZI = "#e53935"
     TURUNCU = "#ff6d00"
+    IPUCU_SOHBET = ("Devam et: uyku modu açık kalır, sohbetler bitince sonraki ilk sohbette yine çalar  (Enter)\n"
+                    "Durdur: uyku modunu kapatır  (Esc)")
+    IPUCU_PAY = ("Devam et: uyku modu açık kalır, yeni talep gelince yine çalar  (Enter)\n"
+                 "Durdur: uyku modunu kapatır  (Esc)")
 
     def __init__(self, ana, sayi, susturuldu, devam=None):
         self.susturuldu = susturuldu
@@ -234,6 +238,7 @@ class Alarm:
 
         # her monitörde bir alarm kartı (3 ekranın hangisine bakarsan bak görürsün)
         self.pencereler, self.zil, self.alt, self.sure, self.basliklar = [], [], [], [], []
+        self.ipuclari = []
         for ekran in ekranlar():
             self._kart_kur(ana, ekran)
         self.pen = self.pencereler[0]           # birincil ekrandaki (eski kodla uyum için)
@@ -286,9 +291,10 @@ class Alarm:
         dugme("▶  DEVAM ET", "#2e7d32", "#1b5e20", self.devam)
         dugme("■  DURDUR", self.KIRMIZI, "#c62828", self.sustur)
 
-        tk.Label(ic, text="Devam et: uyku modu açık kalır, sohbetler bitince sonraki ilk sohbette yine çalar  (Enter)\n"
-                          "Durdur: uyku modunu kapatır  (Esc)",
-                 font=("Segoe UI", 9), bg=self.KART, fg=self.SOLUK, justify="center").pack(pady=(10, 0))
+        ipucu = tk.Label(ic, text=self.IPUCU_SOHBET, font=("Segoe UI", 9), bg=self.KART, fg=self.SOLUK,
+                         justify="center")
+        ipucu.pack(pady=(10, 0))
+        self.ipuclari.append(ipucu)
 
         for tus in ("<Return>", "<space>"):
             pen.bind(tus, lambda e: self.devam())
@@ -322,8 +328,13 @@ class Alarm:
         for alt in self.alt:
             alt.config(text=f"My chats ({sayi})  •  {sayi} sohbet bekliyor")
 
-    def yazi_ayarla(self, baslik, alt_yazi):
+    def yazi_ayarla(self, baslik, alt_yazi, ipucu=IPUCU_SOHBET):
         """Alarmın başlığını / alt yazısını değiştirir (PayPanel talebi için)."""
+        for i in self.ipuclari:
+            try:
+                i.config(text=ipucu)
+            except tk.TclError:
+                pass
         for b in self.basliklar:
             try:
                 b.config(text=baslik)
@@ -1172,6 +1183,8 @@ class ArkaPlan:
             with open(PID_DOSYASI, "w") as f:
                 f.write(str(os.getpid()))
             durum_yaz(durum="basladi", mesaj="İzleme başladı")
+            if self.ImageGrab is None and pay_alani(ayar_yukle()):   # AHK başlangıçta bakar
+                pay_durum_yaz(durum="kurulum", mesaj="PayPanel için ekran okuma (OCR) kurulu değil: " + self.ocr_hata)
         else:
             with open(HAZIR_DOSYASI, "w") as f:
                 f.write("1")
@@ -1213,7 +1226,11 @@ class ArkaPlan:
                     pay_durum_yaz(durum="hata", mesaj="PayPanel için ekran okuma (OCR) kurulu değil: " + self.ocr_hata)
                 else:
                     self.pay_iste = True
-            if istek.startswith("sayi:"):            # AHK sayfadan okudu -> ekran görüntüsü yok
+            if istek == "paypanel":                  # sadece PayPanel izleniyor: LiveChat'e bakılmaz
+                self.lc_birak()
+                if not pay_alani(ayar_yukle()):
+                    pay_durum_yaz(durum="hata", mesaj="PayPanel alanı seçilmedi")
+            elif istek.startswith("sayi:"):            # AHK sayfadan okudu -> ekran görüntüsü yok
                 try:
                     n = int(istek[5:])
                     self.isle({"durum": "ok", "metin": f"My chats ({n})  [sayfadan]"})
@@ -1283,6 +1300,20 @@ class ArkaPlan:
             self.sonuc = {"durum": "ok", "metin": metin.strip()}
         except Exception as hata:
             self.sonuc = {"durum": "hata", "mesaj": f"Okuma hatası: {hata}"}
+
+    def lc_birak(self):
+        """LiveChat izlenmiyor: sohbet alarmı çalıyorsa kapat, sohbet takibini sıfırla."""
+        self.devam_sayi = None
+        self.son_sayi = 0
+        if not self.alarm_lc:
+            return
+        self.alarm_lc = False
+        if self.alarm and not self.alarm_pay:
+            self.alarm.kapat()
+            self.alarm = None
+            self.son_bildirim = 0
+        else:
+            self.alarm_yazisi()
 
     OKUNAMAMA_SURESI = 60     # sn: bu kadar süre art arda okunamazsa "sohbet kalmadı" sayılır
 
@@ -1358,7 +1389,7 @@ class ArkaPlan:
             self.alarm.yazi_ayarla("SOHBET + PAYPANEL",
                                    f"My chats ({self.son_sayi})  •  PayPanel'de yatırım / çekim talebi var")
         elif self.alarm_pay:
-            self.alarm.yazi_ayarla("PAYPANEL TALEBİ VAR", "Yatırım / çekim talebi bekliyor")
+            self.alarm.yazi_ayarla("PAYPANEL TALEBİ VAR", "Yatırım / çekim talebi bekliyor", Alarm.IPUCU_PAY)
         else:
             self.alarm.yazi_ayarla("YENİ SOHBET VAR",
                                    f"My chats ({self.son_sayi})  •  {self.son_sayi} sohbet bekliyor")
